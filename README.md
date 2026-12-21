@@ -1,0 +1,11 @@
+# Mazed Cards
+
+Interactive 54-card maze deck. Import this repository in Vercel using Other, with the repository root as the static site and no build command. For local use run `python3 -m http.server 8000` and open http://localhost:8000.
+
+Drag to change the viewing angle. Click to flip, right-click to rotate and use Grid to move individual cards. The two bevels combine. Material, foil, lighting, arrangement and rotation are previews. Maze style, ink and paper affect printed backs. Hedges have their own palette.
+
+Save deck generates paired, numbered RGB PNGs locally. Upload using matching numbers for unique backs. [MPC poker](https://www.makeplayingcards.com/pops/faq-photo.html) uses double the minimum pixel dimensions with identical bleed for all cards. Edge markings can shift or disappear with cutting tolerances. Order a proof.
+
+[Legends](https://legendsplayingcards.com/pages/custom) provides project templates. The custom option generates 600 dpi PNG proofs from trim and bleed measurements. Use a poker aspect ratio to avoid distortion. Confirm file type, color space, foil plates and imposition with prepress before production. No foil separations are generated.
+
+Card artwork retains embedded credits and license information. See also the original [source inventory](img/cards/attributions.json). ZIP compression uses [fflate](fflate-LICENSE).

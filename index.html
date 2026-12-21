@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Mazed Cards · Astra</title
+  ><link rel="stylesheet" href="studio.css" />
+  <header>
+    <strong
+      ><svg
+        width="32"
+        height="32"
+        viewBox="0 0 32 32"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+      >
+        <path d="M2 30V2H21V12H12V30H30V2M2 21H12M21 12V21H30" /></svg
+      >Mazed Cards</strong
+    ><button id="save" disabled>↓ &nbsp; Save deck</button>
+  </header>
+  <main>
+    <section>
+      <nav id="modes">
+        <button>Deck</button><button>Fan</button><button>Spread</button
+        ><button>Grid</button>
+      </nav>
+      <div id="table"><div id="deck"></div></div>
+      <footer>
+        <button id="prev" aria-label="Previous card">←</button
+        ><select id="pick" aria-label="Top card"></select
+        ><button id="next" aria-label="Next card">→</button>
+      </footer>
+    </section>
+    <aside>
+      <h2>Back design</h2>
+      <select id="stylePick" aria-label="Maze style">
+        <option value="solid">Classic maze</option>
+        <option value="diagonal">Gold mosaic</option>
+        <option value="bevel">Cartoon hedges</option>
+      </select>
+      <label>Maze ink<input type="color" id="ink" value="#1a2433" /></label
+      ><label>Paper<input type="color" id="paper" value="#f5f1e8" /></label>
+      <h2>Material preview</h2>
+      <select id="finish" aria-label="Finish">
+        <option>Matte</option>
+        <option>Gold foil</option>
+        <option>Silver foil</option>
+        <option>Holographic foil</option>
+      </select>
+      <label>Edge<input type="color" id="edge" value="#e1d6c2" /></label>
+      <label for="stock">Thickness <output id="mm"></output></label
+      ><input
+        id="stock"
+        type="range"
+        min="0.19"
+        max="0.55"
+        step=".01"
+        value=".32"
+      />
+      <h2>Arrangement</h2>
+      <div class="row">
+        <label><input type="checkbox" id="side" />Side bevel</label
+        ><label><input type="checkbox" id="bottom" />Bottom bevel</label>
+      </div>
+      <label for="gap">Spread <output id="amount"></output></label
+      ><input id="gap" type="range" min="1" max="100" value="42" />
+      <label for="zoom">Zoom <output id="scale"></output></label
+      ><input id="zoom" type="range" min="50" max="200" value="100" />
+      <div class="row">
+        <button id="flip">Flip all</button
+        ><button id="rotate">Rotate 180°</button>
+      </div>
+      <div class="row">
+        <button id="shuffle">Shuffle + flip</button
+        ><button id="reset">Reset view</button>
+      </div>
+      <p id="hint">Drag to tilt. Tap a card to flip it.</p>
+    </aside>
+  </main>
+  <dialog id="modal">
+    <form id="exportForm">
+      <h2>Save deck</h2>
+      <select id="vendor" aria-label="Printer">
+        <option>MakePlayingCards</option>
+        <option>Legends · custom template</option>
+      </select>
+      <p id="spec">
+        Poker · 600 dpi · 1644 × 2244 px<br />72 px bleed on each edge.
+      </p>
+      <fieldset id="custom" hidden disabled>
+        <a href="https://legendsplayingcards.com/pages/custom" target="_blank"
+          >Get your Legends template ↗</a
+        >
+        <p>
+          Enter the template’s trim and uniform bleed in mm. Confirm PNG
+          acceptance with prepress.
+        </p>
+        <label
+          >Width<input
+            id="w"
+            type="number"
+            min="40"
+            max="100"
+            step=".001"
+            required
+        /></label>
+        <label
+          >Height<input
+            id="h"
+            type="number"
+            min="60"
+            max="145"
+            step=".001"
+            required
+        /></label>
+        <label
+          >Bleed per edge<input
+            id="b"
+            type="number"
+            min="0"
+            max="10"
+            step=".001"
+            required
+        /></label>
+      </fieldset>
+      <p>
+        54 paired fronts and backs in original order. RGB PNGs include ink and
+        paper colors. Foil, lighting and edges are preview only. Check marks
+        near the cut on a proof.
+      </p>
+      <div class="row">
+        <button type="button" id="cancel">Close</button
+        ><button id="download">Save ZIP</button>
+      </div>
+      <p role="status" id="statusText"></p>
+    </form>
+  </dialog>
+  <script src="zip.js"></script>
+  <script src="maze.js"></script>
+  <script src="studio.js"></script>
+</html>
