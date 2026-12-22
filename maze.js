@@ -999,7 +999,7 @@ function renderHedgeGround(id) {
     }
     return `<defs>
         <pattern id="${id}-soil" width="12" height="12" patternUnits="userSpaceOnUse">
-            <rect width="12" height="12" fill="#eee2c9"/>
+
             <g fill="#ac936b" opacity="0.32">${grains.join("")}</g>
             <g fill="none" stroke="#c1aa82" stroke-width="0.055" stroke-linecap="round" opacity="0.45">
                 <path d="M 1.1 2.2 q .22 -.13 .45 0 M 6.8 8.4 q .2 .12 .42 -.03 M 9.3 3.4 l .23 -.05 M 3.4 10.2 l .18 .08"/>
@@ -1109,7 +1109,10 @@ function renderMazeStrokeEffect(wallPaths, id, style) {
     if (style === "diagonal") {
         const size = settings.mosaicSize;
         const tiles = [];
-        const palette = ["#202833", "#30343a", "#424039", "#262d35", "#554a34"];
+        const palette = [0.04,0.12,0.21,0.07,0.32].map(weight=>{
+            const rgb = BACK_MAZE.slice(1).match(/../g).map(x=>parseInt(x,16));
+            return "rgb("+rgb.map((x,i)=>Math.round(x*(1-weight)+[212,163,78][i]*weight)).join(",")+")";
+        });
         // A shared, jittered lattice creates closed triangular mosaic tiles,
         // rather than disconnected cracks. The lower half repeats by rotation.
         const point = (row, col) => {
@@ -1137,7 +1140,7 @@ function renderMazeStrokeEffect(wallPaths, id, style) {
 }
 
 function renderLabyrinthBack(mazeData, style = mazeStrokeStyle) {
-    const topColor = style === "bevel" ? MAZE_STROKE_SETTINGS.hedgeTop : BACK_MAZE;
+    const topColor = BACK_MAZE;
     const adjacency = new Map();
     const isolatedDots = [];
     const wallPaths = [];

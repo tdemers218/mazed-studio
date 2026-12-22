@@ -34,16 +34,107 @@ async function imageFrom(source) {
 function art(file, w, h, b) {
   return imageFrom(new Blob([svg(file, w, h, b)], { type: "image/svg+xml" }));
 }
+const sources = new Map();
+async function faceBlob(file) {
+  if (!sources.has(file))
+    sources.set(
+      file,
+      fetch("img/cards/" + file).then((r) => {
+        if (!r.ok) throw Error(file);
+        return r.text();
+      }),
+    );
+  const source = await sources.get(file);
+  const colors = {
+    "#ffffff": $("facePaper").value,
+    "#000000": $("blackInk").value,
+    "#c8102e": $("redInk").value,
+    "#d40000": $("redInk").value,
+  };
+  const data = source
+    .replace(
+      /#(?:ffffff|000000|c8102e|d40000)\b/gi,
+      (key) => colors[key.toLowerCase()],
+    )
+    .replace("<svg ", '<svg fill="' + $("blackInk").value + '" ')
+    .replace("<svg\n", '<svg fill="' + $("blackInk").value + '"\n');
+  return new Blob([data], { type: "image/svg+xml" });
+}
+let faceGeneration = 0;
+async function refreshFaces() {
+  const gen = ++faceGeneration;
+  for (const card of [...cards].reverse()) {
+    const blob = await faceBlob(card.file);
+    if (gen !== faceGeneration) return;
+    if (card.faceURL) URL.revokeObjectURL(card.faceURL);
+    card.faceURL = URL.createObjectURL(blob);
+    card.querySelector(".face").src = card.faceURL;
+  }
+}
+function showSide(front) {
+  $("facePanel").hidden = !front;
+  $("backPanel").hidden = front;
+  $("faces").setAttribute("aria-pressed", front);
+  $("backs").setAttribute("aria-pressed", !front);
+  cards.forEach((c) => c.classList.toggle("turned", front));
+}
+$("faces").onclick = () => showSide(true);
+$("backs").onclick = () => showSide(false);
+function labels() {
+  for (const input of document.querySelectorAll(".color input"))
+    input.nextElementSibling.querySelector("small").textContent =
+      input.value.toUpperCase();
+}
+let colorTimer, inkTimer;
+for (const id of ["blackInk", "redInk", "facePaper"])
+  $(id).oninput = () => {
+    labels();
+    clearTimeout(colorTimer);
+    colorTimer = setTimeout(refreshFaces, 70);
+  };
+$("original").onclick = () => {
+  for (const id of ["blackInk", "redInk", "facePaper"])
+    $(id).value = $(id).defaultValue;
+  labels();
+  refreshFaces();
+};
+function setPair(a, b) {
+  $("ink").value = a;
+  $("paper").value = b;
+  labels();
+  paint();
+}
+$("swap").onclick = () => setPair($("paper").value, $("ink").value);
+for (const [name, a, b] of [
+  ["Original", "#1a2433", "#f5f1e8"],
+  ["Bordeaux", "#842139", "#ffecdd"],
+  ["Evergreen", "#154839", "#deefcc"],
+  ["Porcelain", "#2057ab", "#fafafa"],
+  ["Copper", "#ecc1a1", "#482536"],
+  ["Midnight", "#efcf89", "#102639"],
+]) {
+  const btn = document.createElement("button");
+  btn.title = name;
+  btn.setAttribute("aria-label", name);
+  btn.style.background = "linear-gradient(135deg," + a + " 50%," + b + " 50%)";
+  btn.onclick = () => setPair(a, b);
+  $("palettes").append(btn);
+}
+labels();
 async function paint() {
   const current = ++revision;
   BACK_MAZE = $("ink").value;
   BACK_BG = $("paper").value;
   mazeStrokeStyle = $("stylePick").value;
-  $("ink").disabled = mazeStrokeStyle === "bevel";
+  root.setProperty("--ink", BACK_MAZE);
+  deck.classList.toggle("plain", mazeStrokeStyle === "solid");
   root.setProperty("--paper", BACK_BG);
   const canvas = document.createElement("canvas");
   for (const card of [...cards].reverse()) {
-    const w = card === cards.at(-1) ? 1000 : 450;
+    const w = card === cards.at(-1) ? 1500 : 450;
+    const key =
+      mazeStrokeStyle + (mazeStrokeStyle === "solid" ? "" : BACK_MAZE);
+    if (card.key === key && card.resolution === w) continue;
     canvas.width = w;
     canvas.height = w * 1.4;
     const img = await art(card.file, w, canvas.height, 0);
@@ -52,6 +143,8 @@ async function paint() {
     const blob = await new Promise((r) => canvas.toBlob(r));
     if (current !== revision) return;
     if (card.url) URL.revokeObjectURL(card.url);
+    card.key = key;
+    card.resolution = w;
     card.url = URL.createObjectURL(blob);
     card.querySelector("img").src = card.url;
     card.querySelector("i").style.maskImage = "url(" + card.url + ")";
@@ -63,6 +156,48 @@ const foils = [
   "#565963,#fff,#868b94,#fcffff,#7d8595,#fff,#444",
   "#b997fa,#8bfff4,#ffffac,#ffa7c9,#aeaaff,#8affeb,#fff6aa",
 ];
+let panX = 0,
+  panY = 0,
+  frame;
+function view() {
+  root.setProperty("--light", 50 + yaw * 0.6 + pitch * 0.3 + "%");
+  deck.style.transform =
+    mode === 3
+      ? "none"
+      : `translate(${panX}px,${panY}px) rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+}
+function zoomTo(n, x = 0, y = 0) {
+  const old = +$("zoom").value;
+  $("zoom").value = Math.round(n);
+  const factor = $("zoom").value / old;
+  panX = x + (panX - x) * factor;
+  panY = y + (panY - y) * factor;
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(layout);
+}
+$("plus").onclick = () => zoomTo(+$("zoom").value + 25);
+$("minus").onclick = () => zoomTo(+$("zoom").value - 25);
+$("scale").onclick = () => {
+  panX = panY = 0;
+  zoomTo(100);
+};
+table.addEventListener(
+  "wheel",
+  (e) => {
+    if (mode === 3 && !e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const r = table.getBoundingClientRect();
+    zoomTo(
+      $("zoom").value *
+        Math.exp(
+          -e.deltaY * (e.ctrlKey ? 0.009 : e.deltaMode ? 0.045 : 0.0016),
+        ),
+      e.clientX - r.left - r.width / 2,
+      e.clientY - r.top - r.height / 2,
+    );
+  },
+  { passive: false },
+);
 function layout() {
   const flat = mode === 3,
     s = +$("gap").value / 100,
@@ -73,12 +208,13 @@ function layout() {
     y = $("bottom").checked ? s * 0.65 : 0;
   const span = mode === 2 ? 1 + s * 5 : mode === 1 ? 1 + s * 4.2 : 1;
   const width = flat
-    ? Math.min(145, W / 2 - 24) * z
+    ? Math.min(W - 22, Math.min(145, W / 2 - 24) * z)
     : Math.min(W / (span + x + 0.75), H / (1.85 + y + mode * 0.12), 410) * z;
   const t = (width * $("stock").value) / 63.5;
   $("mm").value = $("stock").value + " mm";
-  $("amount").value = $("gap").value + "%";
-  $("scale").value = $("zoom").value + "%";
+  $("gap").disabled = flat || (!mode && !x && !y);
+  $("amount").value = $("gap").disabled ? "—" : $("gap").value + "%";
+  $("scale").textContent = $("zoom").value + "%";
   root.setProperty("--cw", width + "px");
   root.setProperty("--half", t / 2 + "px");
   root.setProperty("--edge", $("edge").value);
@@ -86,12 +222,12 @@ function layout() {
   let foil = foils[$("finish").selectedIndex];
   root.setProperty(
     "--foil",
-    foil === "none" ? foil : "linear-gradient(118deg," + foil + ")",
+    foil === "none"
+      ? ""
+      : "linear-gradient(118deg," + foil + ")",
   );
   table.classList.toggle("flat", flat);
-  deck.style.transform = flat
-    ? "none"
-    : `rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+  view();
   cards.forEach((card, i) => {
     const u = i / 53 - 0.5,
       a = mode === 1 ? u * s * 2.65 : 0;
@@ -106,6 +242,7 @@ function layout() {
   pick.value = cards.at(-1)?.file || "";
 }
 function setMode(m) {
+  panX = panY = 0;
   mode = m;
   pitch = [31, 12, 8, 0][m];
   yaw = m ? 0 : -19;
@@ -116,7 +253,7 @@ function setMode(m) {
   $("hint").textContent =
     m === 3
       ? "Drag cards to move. Tap to flip. Right-click to rotate."
-      : "Drag to tilt. Tap a card to flip it.";
+      : "Scroll or pinch to zoom. Drag to tilt or pan above 120%. Tap the percentage to fit.";
   layout();
 }
 function reorder() {
@@ -132,10 +269,30 @@ for (let id of ["edge", "stock", "finish", "zoom", "gap"])
   $(id).oninput = layout;
 for (let id of ["side", "bottom"])
   $(id).onchange = () => (mode === 3 ? setMode(0) : layout());
-for (let id of ["ink", "stylePick"]) $(id).onchange = paint;
+$("stylePick").onchange = () => {
+  if (
+    $("stylePick").value === "bevel" &&
+    $("ink").value === "#1a2433" &&
+    $("paper").value === "#f5f1e8"
+  )
+    setPair("#285a39", "#eee2c9");
+  else paint();
+};
+$("ink").oninput = () => {
+  labels();
+  BACK_MAZE = $("ink").value;
+  root.setProperty("--ink", BACK_MAZE);
+  clearTimeout(inkTimer);
+  inkTimer = setTimeout(paint, 75);
+};
+$("paper").addEventListener("input", labels);
 $("paper").oninput = () =>
   root.setProperty("--paper", (BACK_BG = $("paper").value));
-$("flip").onclick = () => cards.forEach((c) => c.classList.toggle("turned"));
+$("flip").onclick = () => {
+  cards.forEach((c) => c.classList.toggle("turned"));
+  if (cards.every((c) => c.classList.contains("turned"))) showSide(true);
+  else if (cards.every((c) => !c.classList.contains("turned"))) showSide(false);
+};
 $("rotate").onclick = () => {
   cards.forEach((c) => (c.rot += 180));
   layout();
@@ -172,19 +329,48 @@ $("reset").onclick = () => {
   $("side").checked = $("bottom").checked = false;
   $("gap").value = 42;
   $("zoom").value = 100;
+  showSide(false);
   setMode(0);
   reorder();
 };
 let drag,
   layer = 1;
+const pointers = new Map();
+let pinch;
+function distance() {
+  const [a, b] = pointers.values();
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1;
+}
 table.onpointerdown = (e) => {
   if (e.button) return;
+  pointers.set(e.pointerId, e);
+  table.setPointerCapture(e.pointerId);
+  if (pointers.size >= 2) {
+    drag = null;
+    pinch = $("zoom").value / distance();
+    return;
+  }
   let c = e.target.closest(".card");
   if (mode === 3 && !c) return;
-  drag = { x: e.clientX, y: e.clientY, c, yaw, pitch, x0: c?.dx, y0: c?.dy };
-  table.setPointerCapture(e.pointerId);
+  drag = {
+    x: e.clientX,
+    y: e.clientY,
+    c,
+    yaw,
+    pitch,
+    panX,
+    panY,
+    pan: !c || e.shiftKey || ($("zoom").value > 120 && !e.altKey),
+    x0: c?.dx,
+    y0: c?.dy,
+  };
 };
 table.onpointermove = (e) => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, e);
+  if (pointers.size === 2) {
+    zoomTo(pinch * distance());
+    return;
+  }
   if (!drag) return;
   const { c, x, y, x0, y0 } = drag,
     dx = e.clientX - x,
@@ -195,17 +381,26 @@ table.onpointermove = (e) => {
     c.dx = x0 + dx;
     c.dy = y0 + dy;
     c.style.zIndex = ++layer;
+    layout();
+    return;
+  } else if (drag.pan) {
+    panX = drag.panX + dx;
+    panY = drag.panY + dy;
   } else {
     yaw = drag.yaw + dx * 0.4;
     pitch = Math.max(-85, Math.min(85, drag.pitch - dy * 0.4));
   }
-  layout();
+  view();
 };
-table.onpointerup = () => {
+table.onpointerup = (e) => {
+  pointers.delete(e.pointerId);
   if (drag && !drag.moved) drag.c?.classList.toggle("turned");
   drag = null;
 };
-table.onpointercancel = () => (drag = null);
+table.onpointercancel = (e) => {
+  pointers.delete(e.pointerId);
+  drag = null;
+};
 table.oncontextmenu = (e) => {
   e.preventDefault();
   let c = e.target.closest(".card");
@@ -228,6 +423,7 @@ async function init() {
     pick.add(new Option(file.slice(0, -4).replace("-", " "), file));
   });
   setMode(0);
+  showSide($("faces").getAttribute("aria-pressed") === "true");
   $("save").disabled = false;
   await paint();
 }
@@ -265,11 +461,11 @@ $("exportForm").onsubmit = async (e) => {
       const name =
         String(index + 1).padStart(2, "0") + "-" + file.slice(0, -4) + ".png";
       for (const back of [false, true]) {
-        ctx.fillStyle = back ? BACK_BG : "#ffffff";
+        ctx.fillStyle = back ? BACK_BG : $("facePaper").value;
         ctx.fillRect(0, 0, w, h);
         if (back) ctx.drawImage(await art(file, w, h, b), 0, 0);
         else {
-          const img = await imageFrom("img/cards/" + file);
+          const img = await imageFrom(await faceBlob(file));
           const ratio = Math.max(tw / img.width, th / img.height);
           ctx.save();
           ctx.beginPath();
