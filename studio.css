@@ -613,3 +613,19 @@ aside .colorsTitle:nth-child(2) {
   border: 0;
   font-size: 15px;
 }
+.front .face,
+.front i {
+  width: var(--cw);
+  height: calc(var(--cw) * 1.4);
+  object-fit: fill;
+  mask-size: 100% 100%;
+}
+.compact.underside .card:first-child {
+  z-index: 1;
+}
+/* Keep paint order consistent with the camera even on compositors that
+   flatten nested 3D layers. */
+#deck:not(.underside) .card:not(.turned) .back,
+#deck.underside .card.turned .back {
+  z-index: 1;
+}

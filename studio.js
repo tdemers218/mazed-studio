@@ -120,57 +120,91 @@ async function faceBlob(file, mask) {
     .replace("<svg\n", '<svg fill="' + $("blackInk").value + '"\n');
   return new Blob([data], { type: "image/svg+xml" });
 }
+// Resolve the SVG against an untransformed poker-size surface. The browser
+// never has to pick an SVG viewport from a nearly edge-on projected card.
+async function faceBitmap(file, width, mask) {
+  const image = await imageFrom(await faceBlob(file, mask));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = (width * 7) / 5;
+  const scale = Math.max(
+    width / image.naturalWidth,
+    canvas.height / image.naturalHeight,
+  );
+  const w = image.naturalWidth * scale,
+    h = image.naturalHeight * scale;
+  canvas
+    .getContext("2d")
+    .drawImage(image, (width - w) / 2, (canvas.height - h) / 2, w, h);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => {
+      canvas.width = canvas.height = 0;
+      if (blob) resolve(blob);
+      else reject(new Error("Could not draw card face"));
+    }),
+  );
+}
 let faceGeneration = 0;
 async function refreshFaces() {
   const gen = ++faceGeneration;
-  const visible = compactDeck()
-    ? [cards.at(-1), cards[0]]
+  const compact = compactDeck();
+  const visible = compact
+    ? [cards.at(-1), cards[0]].filter(Boolean)
     : [...cards].reverse();
-  for (const card of visible) {
-    if (!card) continue;
-    const ids = ["facePaper", "blackInk", "redInk"];
-    const masks = ids.filter((id) => finishes[id]);
-    const signature = masks.join("/");
-    if (card.maskKey !== signature) {
-      const layers = await Promise.all(
-        masks.map(async (id) => [id, await faceBlob(card.file, id)]),
+  if (compact) {
+    // Release large bitmaps as they leave either end of the pile.
+    for (const c of cards) {
+      if (visible.includes(c) || !c.faceURL) continue;
+      URL.revokeObjectURL(c.faceURL);
+      for (const url of c.maskUrls || []) URL.revokeObjectURL(url);
+      c.maskUrls = [];
+      c.faceURL = null;
+      c.frontKey = null;
+      c.querySelector(".face").removeAttribute("src");
+      c.querySelectorAll(".front i").forEach((el) => el.remove());
+    }
+  }
+  const ids = ["facePaper", "blackInk", "redInk"];
+  const masks = ids.filter((id) => finishes[id]);
+  async function drawNext() {
+    while (visible.length && gen === faceGeneration) {
+      const card = visible.shift();
+      const width = compact ? 1200 : card === cards.at(-1) ? 900 : 405;
+      const key = [width, ...ids.map((id) => $(id).value), ...masks].join("/");
+      if (card.frontKey === key) continue;
+      const [base, ...layers] = await Promise.all(
+        [undefined, ...masks].map((id) => faceBitmap(card.file, width, id)),
       );
       if (gen !== faceGeneration) return;
+      if (card.faceURL) URL.revokeObjectURL(card.faceURL);
       for (const url of card.maskUrls || []) URL.revokeObjectURL(url);
       const front = card.querySelector(".front");
       front.querySelectorAll("i").forEach((el) => el.remove());
-      card.maskUrls = layers.map(([id, data]) => {
+      card.faceURL = URL.createObjectURL(base);
+      card.querySelector(".face").src = card.faceURL;
+      card.maskUrls = layers.map((data, i) => {
         const url = URL.createObjectURL(data),
           layer = document.createElement("i");
         layer.style.maskImage = "url(" + url + ")";
-        layer.style.backgroundImage = "var(--metal-" + id + ")";
+        layer.style.backgroundImage = "var(--metal-" + masks[i] + ")";
         front.append(layer);
         return url;
       });
-      card.maskKey = signature;
-    }
-    const key = ids.map((id) => $(id).value).join("");
-    if (card.frontKey === key) continue;
-    if (key === "#ffffff#000000#c8102e") {
-      card.querySelector(".face").src = "img/cards/" + card.file;
       card.frontKey = key;
-      continue;
     }
-    const blob = await faceBlob(card.file);
-    if (gen !== faceGeneration) return;
-    if (card.faceURL) URL.revokeObjectURL(card.faceURL);
-    card.frontKey = key;
-    card.faceURL = URL.createObjectURL(blob);
-    card.querySelector(".face").src = card.faceURL;
   }
+  await Promise.all([drawNext(), drawNext(), drawNext()]);
 }
-function showSide(front) {
+function updatePanel(front) {
   closeMaterials();
   $("facePanel").hidden = !front;
   $("backPanel").hidden = front;
   $("faces").setAttribute("aria-pressed", front);
   $("backs").setAttribute("aria-pressed", !front);
-  cards.forEach((c) => c.classList.toggle("turned", front));
+}
+function showSide(front) {
+  updatePanel(front);
+  cards.forEach((c) => c.classList.toggle("turned", front !== underside()));
   drawCuts();
 }
 $("faces").onclick = () => showSide(true);
@@ -511,7 +545,24 @@ function arrangementFit(angle, tilt) {
   return 1 / extent;
 }
 
+function underside() {
+  return mode === 0 && Math.cos(yaw * radians) < 0;
+}
 function view() {
+  const reversed = underside();
+  const exposed = cards.at(reversed ? 0 : -1);
+  if (exposed && pick.value !== exposed.file) pick.value = exposed.file;
+  if (
+    exposed &&
+    (deck.classList.contains("underside") !== reversed ||
+      (mode === 0 && exposed.file !== pick.dataset.last))
+  ) {
+    updatePanel(exposed.classList.contains("turned") !== reversed);
+  }
+  if (exposed && pick.dataset.last !== exposed.file)
+    pick.dataset.last = exposed.file;
+  deck.classList.toggle("underside", reversed);
+
   const orbit = isArrangement();
   const angle = orbit ? roll + yaw : roll;
   const tilt = orbit ? Math.max(-maxTilt, Math.min(maxTilt, pitch)) : pitch;
@@ -522,7 +573,7 @@ function view() {
     const my = 50 + 39 * Math.sin(el) + 8 * Math.cos(az);
     const light = mx + "% " + my + "%";
     // Keep the exposed card responsive without repainting 53 gradients on each pointer event.
-    const top = cards.at(-1);
+    const top = exposed;
     const position = (c) =>
       Math.max(0, Math.min(100, mx + (c.foilOffset || 0))) + "% " + my + "%";
     if (top) top.style.setProperty("--light", position(top));
@@ -636,7 +687,6 @@ function layout() {
   });
   view();
   positionCuts(width, t, x, y);
-  pick.value = cards.at(-1)?.file || "";
 }
 function setMode(m) {
   mode = m;
@@ -695,9 +745,10 @@ $("paper").oninput = () =>
   root.setProperty("--paper", (BACK_BG = $("paper").value));
 $("flip").onclick = () => {
   cards.forEach((c) => c.classList.toggle("turned"));
-  if (cards.every((c) => c.classList.contains("turned"))) showSide(true);
-  else if (cards.every((c) => !c.classList.contains("turned"))) showSide(false);
-  else drawCuts();
+  updatePanel(
+    cards.at(underside() ? 0 : -1).classList.contains("turned") !== underside(),
+  );
+  drawCuts();
 };
 $("rotate").onclick = () => {
   cards.forEach((c) => (c.rot += 180));
@@ -713,7 +764,10 @@ $("shuffle").onclick = () => {
 };
 pick.onchange = () => {
   cards.push(
-    ...cards.splice(0, cards.findIndex((c) => c.file === pick.value) + 1),
+    ...cards.splice(
+      0,
+      cards.findIndex((c) => c.file === pick.value) + (underside() ? 0 : 1),
+    ),
   );
   reorder();
 };
@@ -734,8 +788,8 @@ $("reset").onclick = () => {
   $("side").checked = $("bottom").checked = false;
   $("gap").value = 42;
   $("zoom").value = 100;
-  showSide(false);
   setMode(0);
+  showSide(false);
   reorder();
 };
 let drag;
@@ -795,6 +849,8 @@ table.onpointerup = (e) => {
   pointers.delete(e.pointerId);
   if (drag && !drag.moved) {
     drag.c?.classList.toggle("turned");
+    if (!mode && drag.c)
+      updatePanel(drag.c.classList.contains("turned") !== underside());
     drawCuts();
   }
   drag = null;
