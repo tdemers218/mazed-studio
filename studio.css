@@ -206,7 +206,7 @@ fieldset {
   background: white;
   transform: translateZ(var(--half));
 }
-.face {
+.front {
   transform: rotateY(180deg) translateZ(var(--half));
   object-fit: cover;
 }
@@ -223,9 +223,9 @@ fieldset {
 }
 .back i {
   mask-size: 100% 100%;
-  background: var(--foil, var(--matte, transparent));
-  background-size: 300% 300%;
-  background-position: var(--light, 50%) 50%;
+  background: var(--metal-ink, var(--matte, transparent));
+  background-size: 205% 205%;
+  background-position: var(--light, 50% 50%);
 }
 .back:after {
   content: "";
@@ -509,4 +509,107 @@ input::-webkit-color-swatch {
 }
 #deck.inspecting .card {
   visibility: hidden;
+}
+button.color {
+  border: 0;
+  background: transparent;
+  padding: 3px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+button.color:hover,
+button.color[aria-expanded="true"] {
+  background: #e0ece6;
+}
+.color b {
+  width: 32px;
+  height: 38px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+.color span {
+  font-size: 13px;
+}
+.color small {
+  font-size: 10px;
+}
+#materialPicker {
+  margin: 4px 0 12px;
+}
+#metalChoices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+#metalChoices button {
+  font-size: 11px;
+  background: #fff;
+  padding: 4px 2px 5px;
+  border-color: #deded9;
+}
+#metalChoices [aria-pressed="true"] {
+  outline: 2px solid #164d43;
+  outline-offset: -2px;
+}
+#metalChoices i {
+  display: block;
+  height: 22px;
+  margin: 1px 3px 4px;
+  border-radius: 4px;
+  background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+}
+.customColor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+#hexColor {
+  width: 90px;
+  cursor: text;
+  font: 13px system-ui;
+  padding: 6px;
+  border: 1px solid #cad4ce;
+  border-radius: 6px;
+}
+#doneColor {
+  margin-left: auto;
+  padding: 6px 12px;
+}
+.front img,
+.front i {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.front i {
+  mask-mode: luminance;
+  mask-size: cover;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  background-size: 205% 205%;
+  background-position: var(--light, 50% 50%);
+}
+.back {
+  background-image: var(--metal-paper, none);
+  background-size: 205% 205%;
+  background-position: var(--light, 50% 50%);
+}
+.gilt .card:last-of-type .back i {
+  filter: drop-shadow(0 1px 0.45px #43210c99);
+}
+.core {
+  background-image: var(--metal-edge, none);
+  background-size: cover;
+}
+aside .colorsTitle:nth-child(2) {
+  margin: 12px 0 10px;
+  padding-top: 0;
+  border: 0;
+  font-size: 15px;
 }

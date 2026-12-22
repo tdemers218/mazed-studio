@@ -51,6 +51,7 @@
         <button id="backs" aria-pressed="true">Backs</button
         ><button id="faces" aria-pressed="false">Faces</button>
       </div>
+      <h2 class="colorsTitle">Colors &amp; foils</h2>
       <div id="backPanel">
         <select id="stylePick" aria-label="Maze style">
           <option value="solid">Classic maze</option>
@@ -58,47 +59,64 @@
           <option value="bevel">Cartoon hedges</option>
         </select>
         <div class="colors">
-          <label class="color"
-            ><input type="color" id="ink" value="#1a2433" /><span
-              >Maze ink<small></small></span></label
+          <input hidden type="color" id="ink" value="#1a2433" /><button
+            class="color"
+            id="inkSwatch"
+          ></button
           ><button
             id="swap"
             title="Swap back colors"
             aria-label="Swap back colors"
           >
             ⇄</button
-          ><label class="color"
-            ><input type="color" id="paper" value="#f5f1e8" /><span
-              >Paper<small></small></span
-          ></label>
+          ><input hidden type="color" id="paper" value="#f5f1e8" /><button
+            class="color"
+            id="paperSwatch"
+          ></button>
         </div>
         <div id="palettes"></div>
       </div>
       <div id="facePanel" hidden>
         <div class="colors">
-          <label class="color"
-            ><input type="color" id="blackInk" value="#000000" /><span
-              >♠ ♣<small></small></span></label
-          ><label class="color"
-            ><input type="color" id="redInk" value="#c8102e" /><span
-              >♥ ♦<small></small></span
-          ></label>
+          <input hidden type="color" id="blackInk" value="#000000" /><button
+            class="color"
+            id="blackInkSwatch"
+          ></button
+          ><input hidden type="color" id="redInk" value="#c8102e" /><button
+            class="color"
+            id="redInkSwatch"
+          ></button>
         </div>
         <div class="colors">
-          <label class="color"
-            ><input type="color" id="facePaper" value="#ffffff" /><span
-              >Face paper<small></small></span></label
+          <input hidden type="color" id="facePaper" value="#ffffff" /><button
+            class="color"
+            id="facePaperSwatch"
+          ></button
           ><button id="original">Original</button>
         </div>
       </div>
-      <h2>Material preview</h2>
-      <select id="finish" aria-label="Finish">
-        <option>Matte</option>
-        <option>Gold foil</option>
-        <option>Silver foil</option>
-        <option>Holographic foil</option>
-      </select>
-      <label>Edge<input type="color" id="edge" value="#e1d6c2" /></label>
+      <div id="materialPicker" hidden>
+        <div id="metalChoices"></div>
+        <div class="customColor">
+          <input
+            type="color"
+            id="solidColor"
+            aria-label="Custom solid color"
+          /><input
+            id="hexColor"
+            aria-label="Hex color"
+            maxlength="7"
+            spellcheck="false"
+          /><button id="doneColor">Done</button>
+        </div>
+      </div>
+      <h2>Stock preview</h2>
+      <div class="colors">
+        <input type="color" hidden id="edge" value="#e1d6c2" /><button
+          class="color"
+          id="edgeSwatch"
+        ></button>
+      </div>
       <div class="row" id="edgeTools">
         <label><input id="marks" type="checkbox" checked />Edge marks</label>
         <select id="inspect" aria-label="Inspect deck edge">
@@ -184,8 +202,8 @@
       </fieldset>
       <p>
         54 paired fronts and backs in original order. RGB PNGs include ink and
-        paper colors. Foil, lighting and edges are preview only. Check marks
-        near the cut on a proof.
+        paper colors. Foils export as flat base colors. Reflections and edges
+        are preview only. Check marks near the cut on a proof.
       </p>
       <div class="row">
         <button type="button" id="cancel">Close</button
@@ -197,5 +215,6 @@
   <script src="zip.js"></script>
   <script src="patterns.js"></script>
   <script src="maze.js"></script>
+  <script src="materials.js"></script>
   <script src="studio.js"></script>
 </html>

@@ -73,7 +73,7 @@ async function art(file, w, h, b) {
   );
 }
 const sources = new Map();
-async function faceBlob(file) {
+async function faceBlob(file, mask) {
   if (!sources.has(file))
     sources.set(
       file,
@@ -89,6 +89,28 @@ async function faceBlob(file) {
     "#c8102e": $("redInk").value,
     "#d40000": $("redInk").value,
   };
+  if (mask) {
+    // White selects just one separation. Preserve transparent regions and
+    // keep the remaining court artwork opaque black in the luminance mask.
+    const white = mask === "facePaper" ? "#fff" : "#000";
+    const black = mask === "blackInk" ? "#fff" : "#000";
+    const red = mask === "redInk" ? "#fff" : "#000";
+    const data = source
+      .replace(
+        /(fill:|stroke:|fill="|stroke=")(#[a-f0-9]{6})/gi,
+        (_, prefix, hex) =>
+          prefix +
+          (hex === "#ffffff"
+            ? white
+            : hex === "#000000"
+              ? black
+              : ["#c8102e", "#d40000"].includes(hex)
+                ? red
+                : "#000"),
+      )
+      .replace(/<svg\s/, '<svg fill="' + black + '" ');
+    return new Blob([data], { type: "image/svg+xml" });
+  }
   const data = source
     .replace(
       /#(?:ffffff|000000|c8102e|d40000)\b/gi,
@@ -106,9 +128,28 @@ async function refreshFaces() {
     : [...cards].reverse();
   for (const card of visible) {
     if (!card) continue;
-    const key = ["facePaper", "blackInk", "redInk"]
-      .map((id) => $(id).value)
-      .join("");
+    const ids = ["facePaper", "blackInk", "redInk"];
+    const masks = ids.filter((id) => finishes[id]);
+    const signature = masks.join("/");
+    if (card.maskKey !== signature) {
+      const layers = await Promise.all(
+        masks.map(async (id) => [id, await faceBlob(card.file, id)]),
+      );
+      if (gen !== faceGeneration) return;
+      for (const url of card.maskUrls || []) URL.revokeObjectURL(url);
+      const front = card.querySelector(".front");
+      front.querySelectorAll("i").forEach((el) => el.remove());
+      card.maskUrls = layers.map(([id, data]) => {
+        const url = URL.createObjectURL(data),
+          layer = document.createElement("i");
+        layer.style.maskImage = "url(" + url + ")";
+        layer.style.backgroundImage = "var(--metal-" + id + ")";
+        front.append(layer);
+        return url;
+      });
+      card.maskKey = signature;
+    }
+    const key = ids.map((id) => $(id).value).join("");
     if (card.frontKey === key) continue;
     if (key === "#ffffff#000000#c8102e") {
       card.querySelector(".face").src = "img/cards/" + card.file;
@@ -124,6 +165,7 @@ async function refreshFaces() {
   }
 }
 function showSide(front) {
+  closeMaterials();
   $("facePanel").hidden = !front;
   $("backPanel").hidden = front;
   $("faces").setAttribute("aria-pressed", front);
@@ -133,10 +175,9 @@ function showSide(front) {
 }
 $("faces").onclick = () => showSide(true);
 $("backs").onclick = () => showSide(false);
+buildMaterials();
 function labels() {
-  for (const input of document.querySelectorAll(".color input"))
-    input.nextElementSibling.querySelector("small").textContent =
-      input.value.toUpperCase();
+  refreshSwatches();
 }
 let colorTimer, inkTimer;
 for (const id of ["blackInk", "redInk", "facePaper"])
@@ -146,31 +187,37 @@ for (const id of ["blackInk", "redInk", "facePaper"])
     colorTimer = setTimeout(refreshFaces, 70);
   };
 $("original").onclick = () => {
-  for (const id of ["blackInk", "redInk", "facePaper"])
+  for (const id of ["blackInk", "redInk", "facePaper"]) {
+    finishes[id] = "";
     $(id).value = $(id).defaultValue;
+  }
   labels();
   refreshFaces();
 };
-function setPair(a, b) {
+function setPair(a, b, ink = "", paper = "") {
+  finishes.ink = ink;
+  finishes.paper = paper;
   $("ink").value = a;
   $("paper").value = b;
   labels();
   paint();
+  view();
 }
-$("swap").onclick = () => setPair($("paper").value, $("ink").value);
+$("swap").onclick = () =>
+  setPair($("paper").value, $("ink").value, finishes.paper, finishes.ink);
 for (const [name, a, b] of [
   ["Original", "#1a2433", "#f5f1e8"],
   ["Bordeaux", "#842139", "#ffecdd"],
   ["Evergreen", "#154839", "#deefcc"],
   ["Porcelain", "#2057ab", "#fafafa"],
   ["Copper", "#ecc1a1", "#482536"],
-  ["Midnight", "#efcf89", "#102639"],
+  ["Midnight gold", "#ce9220", "#101823"],
 ]) {
   const btn = document.createElement("button");
   btn.title = name;
   btn.setAttribute("aria-label", name);
   btn.style.background = "linear-gradient(135deg," + a + " 50%," + b + " 50%)";
-  btn.onclick = () => setPair(a, b);
+  btn.onclick = () => setPair(a, b, name === "Midnight gold" ? "Gold" : "");
   $("palettes").append(btn);
 }
 labels();
@@ -217,14 +264,16 @@ const cuts = ["top", "bottom", "left", "right"].map((side, i) => {
   canvas.height = CARD_COUNT * 8;
   return { canvas, vertical, sign, cells };
 });
-let cutKey = "";
+let cutKey = "",
+  edgeLight = 0;
 function drawCuts() {
   if (mode !== 0 || cards.length !== CARD_COUNT || !$("marks").checked) return;
-  const ink = $("finish").selectedIndex
-    ? ["", "#c99a42", "#b9c4d2", "#90cae8"][$("finish").selectedIndex]
-    : $("ink").value;
+  const ink = $("ink").value;
   const key =
     ink +
+    (finishes.edge || finishes.ink ? edgeLight : 0) +
+    (finishes.edge || "") +
+    (finishes.ink || "") +
     $("edge").value +
     cards
       .map(
@@ -241,13 +290,31 @@ function drawCuts() {
   }));
   for (const { canvas, vertical, sign, cells } of cuts) {
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = $("edge").value;
+    const edgePaint = (id) => {
+      const name = finishes[id];
+      if (!name) return $(id).value;
+      const shift =
+        edgeLight * canvas.width + (vertical ? canvas.width * 0.12 : 0);
+      const grad = ctx.createLinearGradient(
+        shift - canvas.width * 0.35,
+        0,
+        shift + canvas.width * 1.45,
+        canvas.height * 0.5,
+      );
+      const stops = [1, 3, 5, 2, 0, 3, 4, 2, 5, 1];
+      stops.forEach((tone, i) =>
+        grad.addColorStop(i / (stops.length - 1), metals[name][tone]),
+      );
+      return grad;
+    };
+    const mark = edgePaint("ink");
+    ctx.fillStyle = edgePaint("edge");
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     rows.forEach(({ maze, flip, rot }, i) => {
       const y = i * 8;
       ctx.fillStyle = "rgba(42,29,16,.18)";
       ctx.fillRect(0, y + 7, canvas.width, 1);
-      ctx.fillStyle = ink;
+      ctx.fillStyle = mark;
       for (let j = 2; j < cells - 2; j++) {
         // Invert the card's Z rotation, then the Y flip, to read the source back.
         let col = vertical ? (sign > 0 ? 54 : 0) : j;
@@ -408,12 +475,6 @@ async function paint() {
     }
   }
 }
-const foils = [
-  "none",
-  "#67411b,#ffe498,#af762f,#fffbd3,#bd8133,#fff1a2,#755121",
-  "#565963,#fff,#868b94,#fcffff,#7d8595,#fff,#444",
-  "#b997fa,#8bfff4,#ffffac,#ffa7c9,#aeaaff,#8affeb,#fff6aa",
-];
 let frame;
 let lightTimer,
   lastLight = 0;
@@ -454,21 +515,27 @@ function view() {
   const orbit = isArrangement();
   const angle = orbit ? roll + yaw : roll;
   const tilt = orbit ? Math.max(-maxTilt, Math.min(maxTilt, pitch)) : pitch;
-  if ($("finish").selectedIndex) {
-    const light =
-      Math.max(
-        0,
-        Math.min(
-          100,
-          50 + (orbit ? 40 * Math.sin(yaw * radians) : yaw * 0.6) + tilt * 0.3,
-        ),
-      ) + "%";
+  if (colorKeys.some((id) => finishes[id])) {
+    const az = (orbit ? angle : yaw) * radians,
+      el = tilt * radians;
+    const mx = 50 + 39 * Math.sin(az) * Math.cos(el) + 9 * Math.sin(2 * el);
+    const my = 50 + 39 * Math.sin(el) + 8 * Math.cos(az);
+    const light = mx + "% " + my + "%";
     // Keep the exposed card responsive without repainting 53 gradients on each pointer event.
     const top = cards.at(-1);
-    if (top) top.style.setProperty("--light", light);
+    const position = (c) =>
+      Math.max(0, Math.min(100, mx + (c.foilOffset || 0))) + "% " + my + "%";
+    if (top) top.style.setProperty("--light", position(top));
     clearTimeout(lightTimer);
     const settle = () => {
-      deck.style.setProperty("--light", light);
+      if (orbit)
+        for (const card of cards)
+          card.style.setProperty("--light", position(card));
+      else deck.style.setProperty("--light", light);
+      if (!mode && (finishes.ink || finishes.edge)) {
+        edgeLight = Math.round((mx + my - 100) * 0.25) / 60;
+        drawCuts();
+      }
       lastLight = performance.now();
     };
     if (performance.now() - lastLight > 110) settle();
@@ -532,18 +599,13 @@ function layout() {
   root.setProperty("--half", t / 2 + "px");
   root.setProperty("--edge", $("edge").value);
 
-  let foil = foils[$("finish").selectedIndex];
-  root.setProperty(
-    "--foil",
-    foil === "none" ? "" : "linear-gradient(118deg," + foil + ")",
-  );
   table.classList.toggle("flat", flat);
   deck.classList.toggle("compact", compactDeck());
   corners.length = 0;
   halfWidth = Math.max(1, W / 2 - 10);
   halfHeight = Math.max(1, H / 2 - 10);
   cards.forEach((card, i) => {
-    if (i !== 53 && card.style.getPropertyValue("--light"))
+    if (!isArrangement() && i !== 53 && card.style.getPropertyValue("--light"))
       card.style.removeProperty("--light");
     const u = i / 53 - 0.5,
       a = mode === 1 ? u * s * 2.65 : 0;
@@ -551,6 +613,9 @@ function layout() {
       (x * u + Math.sin(a) * 1.45 + (mode === 2 ? u * s * 5 : 0)) * width;
     const dy =
       (-y * u + (1 - Math.cos(a)) * 1.45 - (mode === 1 ? s * 0.18 : 0)) * width;
+    card.foilOffset = isArrangement()
+      ? Math.max(-18, Math.min(18, (dx / width) * 15))
+      : 0;
     const depth = u * 53 * t;
     if (isArrangement()) {
       const cos = Math.cos(a),
@@ -599,7 +664,7 @@ function reorder() {
 Array.from($("modes").children).forEach(
   (b, i) => (b.onclick = () => setMode(i)),
 );
-for (let id of ["edge", "stock", "finish", "gap"]) $(id).oninput = layout;
+for (let id of ["edge", "stock", "gap"]) $(id).oninput = layout;
 for (let id of ["side", "bottom"])
   $(id).onchange = () => {
     if (mode === 3) setMode(0);
@@ -754,7 +819,7 @@ async function init() {
   CARD_FACE_FILES.forEach((file, index) => {
     const c = document.createElement("div");
     Object.assign(c, { file, index, rot: 0, className: "card" });
-    c.innerHTML = `<div class="leaf"><div class="core"></div><div class="surface back"><img alt=""><i></i></div><img class="surface face" alt="${file}"></div>`;
+    c.innerHTML = `<div class="leaf"><div class="core"></div><div class="surface back"><img alt=""><i></i></div><div class="surface front"><img class="face" alt="${file}"></div></div>`;
     cards.push(c);
     deck.append(c);
     pick.add(new Option(file.slice(0, -4).replace("-", " "), file));
