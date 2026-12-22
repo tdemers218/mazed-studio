@@ -163,7 +163,6 @@ fieldset {
 #table {
   position: absolute;
   inset: 74px 0 70px;
-  perspective: 1700px;
   touch-action: none;
   cursor: grab;
 }
@@ -171,7 +170,6 @@ fieldset {
 .card,
 .leaf {
   position: absolute;
-  transform-style: preserve-3d;
 }
 #deck {
   left: 50%;
@@ -187,11 +185,18 @@ fieldset {
   height: calc(var(--cw) * 1.4);
   border-radius: calc(var(--cw) * 0.052);
 }
-.leaf {
-  transition: transform 0.35s;
+/* Each card has a single painted side and a separate stock core. */
+.card {
+  z-index: var(--order);
 }
-.turned .leaf {
-  transform: rotateY(180deg);
+.underside .card {
+  z-index: calc(55 - var(--order));
+}
+#deck:not(.underside) .turned .back,
+#deck:not(.underside) .card:not(.turned) .front,
+#deck.underside .turned .front,
+#deck.underside .card:not(.turned) .back {
+  display: none;
 }
 .surface,
 .core {
@@ -201,13 +206,10 @@ fieldset {
   pointer-events: none;
 }
 .surface {
-  backface-visibility: hidden;
   overflow: hidden;
   background: white;
-  transform: translateZ(var(--half));
 }
 .front {
-  transform: rotateY(180deg) translateZ(var(--half));
   object-fit: cover;
 }
 .back {
@@ -233,19 +235,9 @@ fieldset {
   box-shadow: inset 0 0 1px 1px #fff5;
   border-radius: inherit;
 }
-.core {
-  box-shadow:
-    0 1px 1px #24190d77,
-    0 0 0 var(--half) var(--edge),
-    inset 0 -1px #382f2144;
-}
-.card:first-child .core {
-  box-shadow: 12px 22px 32px #001a16aa;
-}
 #table.flat {
   overflow: auto;
   touch-action: pan-y;
-  perspective: none;
 }
 .flat #deck {
   position: relative;
@@ -261,11 +253,6 @@ fieldset {
 }
 .flat .card {
   position: relative;
-}
-@media (prefers-reduced-motion: reduce) {
-  .leaf {
-    transition: none;
-  }
 }
 .flat .card {
   touch-action: none;
@@ -395,10 +382,10 @@ input::-webkit-color-swatch {
     right: 16px;
   }
 }
-.plain .back {
+.classic .back {
   --matte: var(--ink);
 }
-.plain .back img {
+.classic .back img {
   visibility: hidden;
 }
 .back i:not([style]) {
@@ -415,11 +402,8 @@ input::-webkit-color-swatch {
   }
 }
 /* Retain the individual stock edges and both exposed sides. */
-.compact .card:not(:first-child):not(:last-of-type) .surface {
+.compact .card:not(:first-of-type):not(:last-of-type) .surface {
   display: none;
-}
-#deck:not(.compact) .card:not(:first-child) .core {
-  box-shadow: 0 1px 1px #24190d55;
 }
 #table:not(.flat) #deck {
   will-change: transform;
@@ -435,9 +419,6 @@ input::-webkit-color-swatch {
 #edgeTools select {
   min-width: 0;
   padding: 8px;
-}
-#deck:has(.cut) .card:not(:first-child) .core {
-  box-shadow: none;
 }
 #deck.inspecting .card {
   visibility: hidden;
@@ -552,14 +533,26 @@ aside .colorsTitle:nth-child(2) {
   object-fit: fill;
   mask-size: 100% 100%;
 }
-.compact.underside .card:first-child {
-  z-index: 1;
+.cut {
+  z-index: 55;
 }
-/* Keep paint order consistent with the camera even on compositors that
-   flatten nested 3D layers. */
-#deck:not(.underside) .card:not(.turned) .back,
-#deck.underside .card.turned .back {
-  z-index: 1;
+.compact:not(.underside) .card:last-of-type,
+.compact.underside .card:first-of-type {
+  z-index: 56;
+}
+.compact:not(.underside) .card:first-of-type .surface,
+.compact.underside .card:last-of-type .surface {
+  display: none;
+}
+#deck:not(.compact) .core {
+  display: none;
+}
+#deck.compact .card {
+  background: var(--edge);
+}
+#deck.compact:not(.underside) .card:first-of-type,
+#deck.compact.underside .card:last-of-type {
+  box-shadow: 10px 16px 24px #02120e66;
 }
 
 /* Paper relief is a preview layer, independent of the print artwork. */
@@ -1193,4 +1186,13 @@ body[data-paper="viper"] {
   footer {
     bottom: 4px;
   }
+}
+#table:not(.flat) #deck:not(.compact) .card {
+  will-change: transform;
+  box-shadow: 0 1px 5px #0c131b99;
+}
+#table:not(.flat) #deck:not(.compact) .core {
+  display: block;
+  will-change: transform;
+  box-shadow: 0 0 1px #3c352b80;
 }

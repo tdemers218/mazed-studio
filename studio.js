@@ -151,6 +151,11 @@ async function refreshFaces() {
   const visible = compact
     ? [cards.at(-1), cards[0]].filter(Boolean)
     : [...cards].reverse();
+  // Keep a source image visible until the high-resolution proof is decoded.
+  for (const card of visible) {
+    if (!card.faceURL)
+      card.querySelector(".face").src = "img/cards/" + card.file;
+  }
   if (compact) {
     // Release large bitmaps as they leave either end of the pile.
     for (const c of cards) {
@@ -301,9 +306,10 @@ const cuts = ["top", "bottom", "left", "right"].map((side, i) => {
 let cutKey = "",
   edgeLight = 0;
 function drawCuts() {
-  if (mode !== 0 || cards.length !== CARD_COUNT || !$("marks").checked) return;
+  if (mode !== 0 || cards.length !== CARD_COUNT) return;
   const ink = $("ink").value;
   const key =
+    String($("marks").checked) +
     activeStock().id +
     ink +
     (finishes.edge || finishes.ink ? edgeLight : 0) +
@@ -352,6 +358,7 @@ function drawCuts() {
       const y = i * 8;
       ctx.fillStyle = activeStock().core;
       ctx.fillRect(0, y + 7, canvas.width, 1);
+      if (!$("marks").checked) return;
       ctx.fillStyle = mark;
       for (let j = 2; j < cells - 2; j++) {
         // Invert the card's Z rotation, then the Y flip, to read the source back.
@@ -375,8 +382,8 @@ function drawCuts() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 }
-function positionCuts(width, t, x, y) {
-  const enabled = mode === 0 && $("marks").checked;
+function positionCuts() {
+  const enabled = mode === 0 && cards.length === CARD_COUNT;
   const selected = $("inspect").value;
   const inspect = enabled && selected !== "deck";
   deck.classList.toggle("inspecting", inspect);
@@ -384,44 +391,9 @@ function positionCuts(width, t, x, y) {
     $("hint").textContent = inspect
       ? "Zoom to compare marks. Drag to rotate out of edge view. Ink depth is exaggerated for visibility."
       : "Drag to tilt. Scroll or pinch to zoom. Choose an edge to inspect its markings.";
-  for (const { canvas, vertical, sign } of cuts) {
-    if (!enabled) {
-      canvas.remove();
-      continue;
-    }
-    canvas.hidden = inspect && canvas.dataset.side !== selected;
-    if (!canvas.isConnected) deck.append(canvas);
-    const depth = t * CARD_COUNT;
-    const dx = (x * width * CARD_COUNT) / (CARD_COUNT - 1),
-      dy = (-y * width * CARD_COUNT) / (CARD_COUNT - 1);
-    const span = width * ((vertical ? 1.4 : 1) - 2 * 0.052);
-    const startX = dx / 2 + (vertical ? sign * (width / 2 + 0.12) : -span / 2);
-    const startY =
-      dy / 2 + (vertical ? -span / 2 : sign * (width * 0.7 + 0.12));
-    const u = span / canvas.width;
-    // Map the horizontal texture axis along the edge and the vertical axis
-    // down the stack, including the two independent bevel offsets.
-    canvas.style.transform =
-      "matrix3d(" +
-      [
-        vertical ? 0 : u,
-        vertical ? u : 0,
-        0,
-        0,
-        -dx / canvas.height,
-        -dy / canvas.height,
-        -depth / canvas.height,
-        0,
-        vertical ? 1 : 0,
-        vertical ? 0 : 1,
-        0,
-        0,
-        startX,
-        startY,
-        depth / 2,
-        1,
-      ].join(",") +
-      ")";
+  for (const { canvas } of cuts) {
+    if (!enabled) canvas.remove();
+    else if (!canvas.isConnected) deck.append(canvas);
   }
   drawCuts();
 }
@@ -456,6 +428,7 @@ function compactDeck() {
 function applyPreview(card, url, key) {
   if (card.url && card.url !== card.classic) URL.revokeObjectURL(card.url);
   card.key = key;
+  card.classList.toggle("classic", key === "solid");
   card.url = url;
   const img = card.querySelector(".back img");
   if (url === card.classic) img.removeAttribute("src");
@@ -472,9 +445,16 @@ async function paint() {
   drawCuts();
   root.setProperty("--paper", BACK_BG);
   const solid = mazeStrokeStyle === "solid";
-  deck.classList.toggle("plain", solid);
 
   const order = compactDeck() ? [cards.at(-1), cards[0]] : [...cards].reverse();
+  // A textured style can take several frames to render. Show the same
+  // card's encoded classic design until its replacement is ready.
+  for (const card of order) {
+    if (card && (!card.url || (solid && card.key !== "solid"))) {
+      card.classic ??= URL.createObjectURL(classicMask(card.file));
+      applyPreview(card, card.classic, "solid");
+    }
+  }
   if (!solid) {
     // Overlap the worker, SVG decoding and PNG encoding, with a fixed memory bound.
     async function renderQueue() {
@@ -499,19 +479,6 @@ async function paint() {
       Array.from({ length: Math.min(order.length, 3) }, renderQueue),
     );
   }
-  let start = performance.now();
-  for (const card of order) {
-    if (!card) continue;
-    if (card.key !== "solid") {
-      card.classic ??= URL.createObjectURL(classicMask(card.file));
-      applyPreview(card, card.classic, "solid");
-    }
-    if (performance.now() - start > 7) {
-      await new Promise(requestAnimationFrame);
-      if (current !== revision) return;
-      start = performance.now();
-    }
-  }
 }
 let frame;
 let lightTimer,
@@ -523,7 +490,7 @@ const corners = [];
 let halfWidth, halfHeight;
 
 // Fit the rotated spread at 100% without reading layout during a drag.
-// Perspective projects x to x / (1 - z / distance), likewise for y.
+
 function arrangementFit(angle, tilt) {
   const cos = Math.cos(angle),
     sin = Math.sin(angle);
@@ -536,17 +503,82 @@ function arrangementFit(angle, tilt) {
       z = corners[i + 2];
     const across = x * cos - y * sin;
     const along = x * sin + y * cos;
-    const depth = along * st + z * ct;
+
     extent = Math.max(
       extent,
       Math.max(
         Math.abs(across) / halfWidth,
         Math.abs(along * ct - z * st) / halfHeight,
-      ) +
-        depth / 1700,
+      ),
     );
   }
   return 1 / extent;
+}
+
+let geometry;
+// Project the three deck axes onto the screen once per camera change.
+// All cards are parallel, so their depth order is exact from either side.
+// Compositing each card as one plane avoids coplanar faces fighting in CSS 3D.
+function projectCards(angle, tilt, turn, zoom) {
+  if (mode === 3 || !cards.length) return;
+  const ca = Math.cos(angle),
+    sa = Math.sin(angle),
+    ct = Math.cos(tilt),
+    st = Math.sin(tilt),
+    cy = Math.cos(turn),
+    sy = Math.sin(turn);
+  const xx = ca * cy,
+    xy = sa * ct + ca * sy * st;
+  const yx = -sa * cy,
+    yy = ca * ct - sa * sy * st;
+  const zx = sy,
+    zy = -st * cy;
+  const side = underside() ? -1 : 1;
+  const thickness = geometry.t;
+  deck.style.transform = "scale(" + zoom + ")";
+  for (const card of cards) {
+    const { dx, dy, depth, cos, sin } = card.pose;
+    // Looking through the bottom reverses the local X axis of the printed face.
+    const a = (xx * cos + yx * sin) * side,
+      b = (xy * cos + yy * sin) * side;
+    const c = yx * cos - xx * sin,
+      d = yy * cos - xy * sin;
+    const z = depth + (side * thickness) / 2;
+    const tx = xx * dx + yx * dy + zx * z - geometry.width / 2;
+    const ty = xy * dx + yy * dy + zy * z - geometry.width * 0.7;
+    card.style.transform = `matrix(${a},${b},${c},${d},${tx},${ty})`;
+    // Express the stock's rear edge in the face's own axes. Only the
+    // exposed lip is visible; the nearer card covers the rest.
+    if (!geometry.compact) {
+      const det = Math.max(0.12, a * d - b * c);
+      const sx = ((c * zy - d * zx) * side * thickness) / det;
+      const sy = ((b * zx - a * zy) * side * thickness) / det;
+      card.core.style.transform = `translate(${sx}px,${sy}px)`;
+    }
+  }
+  if (mode !== 0) return;
+  const { width, x, y } = geometry;
+  const depth = thickness * CARD_COUNT;
+  const dx = (x * width * CARD_COUNT) / (CARD_COUNT - 1),
+    dy = (-y * width * CARD_COUNT) / (CARD_COUNT - 1);
+  for (const { canvas, vertical, sign } of cuts) {
+    const span = width * ((vertical ? 1.4 : 1) - 0.104);
+    const startX = dx / 2 + (vertical ? (sign * width) / 2 : -span / 2);
+    const startY = dy / 2 + (vertical ? -span / 2 : sign * width * 0.7);
+    const u = span / canvas.width;
+    const a = (vertical ? yx : xx) * u,
+      b = (vertical ? yy : xy) * u;
+    const c = -(xx * dx + yx * dy + zx * depth) / canvas.height;
+    const d = -(xy * dx + yy * dy + zy * depth) / canvas.height;
+    const tx = xx * startX + yx * startY + (zx * depth) / 2;
+    const ty = xy * startX + yy * startY + (zy * depth) / 2;
+    const facing = (a * d - b * c) * sign * (vertical ? -1 : 1);
+    canvas.hidden =
+      $("inspect").value !== "deck"
+        ? canvas.dataset.side !== $("inspect").value
+        : facing <= 0;
+    canvas.style.transform = `matrix(${a},${b},${c},${d},${tx},${ty})`;
+  }
 }
 
 function underside() {
@@ -598,10 +630,7 @@ function view() {
   }
   const fit = orbit ? arrangementFit(angle * radians, tilt * radians) : 1;
   const z = (fit * $("zoom").value) / 100;
-  deck.style.transform =
-    mode === 3
-      ? "none"
-      : `rotateX(${tilt}deg) rotateY(${orbit ? 0 : yaw}deg) rotateZ(${angle}deg) scale3d(${z},${z},${z})`;
+  projectCards(angle * radians, tilt * radians, (orbit ? 0 : yaw) * radians, z);
 }
 function updateZoom() {
   if (mode === 3) return layout();
@@ -650,11 +679,13 @@ function layout() {
   $("amount").value = $("gap").disabled ? "—" : $("gap").value + "%";
   $("scale").textContent = $("zoom").value + "%";
   root.setProperty("--cw", width + "px");
-  root.setProperty("--half", t / 2 + "px");
+
   root.setProperty("--edge", $("edge").value);
 
   table.classList.toggle("flat", flat);
   deck.classList.toggle("compact", compactDeck());
+  geometry = { width, t, x, y, compact: compactDeck() };
+  if (flat) deck.style.transform = "none";
   corners.length = 0;
   halfWidth = Math.max(1, W / 2 - 10);
   halfHeight = Math.max(1, H / 2 - 10);
@@ -684,15 +715,27 @@ function layout() {
         }
       }
     }
-    card.style.transform = flat
-      ? `rotate(${card.rot}deg)`
-      : `translate3d(${dx - width / 2}px,${dy - width * 0.7}px,${depth}px) rotate(${(a * 180) / Math.PI + card.rot}deg)`;
+    const rotation = a + card.rot * radians;
+    card.pose = {
+      dx,
+      dy,
+      depth,
+      cos: Math.cos(rotation),
+      sin: Math.sin(rotation),
+    };
+    card.style.setProperty("--order", i + 1);
+    if (flat || geometry.compact) card.core.style.transform = "";
+    if (flat) card.style.transform = `rotate(${card.rot}deg)`;
   });
+  positionCuts();
   view();
-  positionCuts(width, t, x, y);
 }
+// Remember the user's spacing independently of the bevelled pile.
+const spacing = [42, 75, 82, 42];
 function setMode(m) {
+  spacing[mode] = +$("gap").value;
   mode = m;
+  $("gap").value = spacing[m];
   $("inspect").value = "deck";
   $("marks").disabled = m !== 0;
   pitch = [36, 12, 8, 0][m];
@@ -789,7 +832,8 @@ $("reset").onclick = () => {
     c.classList.remove("turned");
   });
   $("side").checked = $("bottom").checked = false;
-  $("gap").value = 42;
+  spacing.splice(0, 4, 42, 75, 82, 42);
+  $("gap").value = spacing[mode];
   $("zoom").value = 100;
   setMode(0);
   showSide(false);
@@ -880,6 +924,7 @@ async function init() {
     const c = document.createElement("div");
     Object.assign(c, { file, index, rot: 0, className: "card" });
     c.innerHTML = `<div class="leaf"><div class="core"></div><div class="surface back"><img alt=""><i></i></div><div class="surface front"><img class="face" alt="${file}"></div></div>`;
+    c.core = c.querySelector(".core");
     cards.push(c);
     deck.append(c);
     pick.add(new Option(file.slice(0, -4).replace("-", " "), file));
