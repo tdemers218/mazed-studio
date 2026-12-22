@@ -277,7 +277,7 @@ function positionCuts(width, t, x, y) {
   deck.classList.toggle("inspecting", inspect);
   if (mode === 0)
     $("hint").textContent = inspect
-      ? "Drag to pan. Zoom to compare marks. Ink depth is exaggerated for visibility."
+      ? "Zoom to compare marks. Drag to rotate out of edge view. Ink depth is exaggerated for visibility."
       : "Drag to tilt. Scroll or pinch to zoom. Choose an edge to inspect its markings.";
   for (const { canvas, vertical, sign } of cuts) {
     if (!enabled) {
@@ -331,7 +331,6 @@ $("inspect").onchange = () => {
   if (selected !== "deck") $("marks").checked = true;
   if (mode !== 0) setMode(0);
   $("inspect").value = selected;
-  panX = panY = 0;
   const [p, y, r] = {
     deck: [36, -34, -8],
     left: [0, 90, 0],
@@ -415,9 +414,7 @@ const foils = [
   "#565963,#fff,#868b94,#fcffff,#7d8595,#fff,#444",
   "#b997fa,#8bfff4,#ffffac,#ffa7c9,#aeaaff,#8affeb,#fff6aa",
 ];
-let panX = 0,
-  panY = 0,
-  frame;
+let frame;
 let lightTimer,
   lastLight = 0;
 function view() {
@@ -439,7 +436,7 @@ function view() {
   deck.style.transform =
     mode === 3
       ? "none"
-      : `translate(${panX}px,${panY}px) rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg) scale3d(${z},${z},${z})`;
+      : `rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg) scale3d(${z},${z},${z})`;
 }
 function updateZoom() {
   if (mode === 3) return layout();
@@ -447,19 +444,14 @@ function updateZoom() {
   view();
 }
 $("zoom").oninput = updateZoom;
-function zoomTo(n, x = 0, y = 0) {
-  const old = +$("zoom").value;
+function zoomTo(n) {
   $("zoom").value = Math.round(n);
-  const factor = $("zoom").value / old;
-  panX = x + (panX - x) * factor;
-  panY = y + (panY - y) * factor;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(updateZoom);
 }
 $("plus").onclick = () => zoomTo(+$("zoom").value + 25);
 $("minus").onclick = () => zoomTo(+$("zoom").value - 25);
 $("scale").onclick = () => {
-  panX = panY = 0;
   zoomTo(100);
 };
 table.addEventListener(
@@ -467,14 +459,11 @@ table.addEventListener(
   (e) => {
     if (mode === 3 && !e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    const r = table.getBoundingClientRect();
     zoomTo(
       $("zoom").value *
         Math.exp(
           -e.deltaY * (e.ctrlKey ? 0.009 : e.deltaMode ? 0.045 : 0.0016),
         ),
-      e.clientX - r.left - r.width / 2,
-      e.clientY - r.top - r.height / 2,
     );
   },
   { passive: false },
@@ -518,14 +507,13 @@ function layout() {
     const dy =
       (-y * u + (1 - Math.cos(a)) * 1.45 - (mode === 1 ? s * 0.18 : 0)) * width;
     card.style.transform = flat
-      ? `translate(${card.dx}px,${card.dy}px) rotate(${card.rot}deg)`
+      ? `rotate(${card.rot}deg)`
       : `translate3d(${dx - width / 2}px,${dy - width * 0.7}px,${u * 53 * t}px) rotate(${(a * 180) / Math.PI + card.rot}deg)`;
   });
   positionCuts(width, t, x, y);
   pick.value = cards.at(-1)?.file || "";
 }
 function setMode(m) {
-  panX = panY = 0;
   mode = m;
   $("inspect").value = "deck";
   $("marks").disabled = m !== 0;
@@ -537,8 +525,8 @@ function setMode(m) {
   );
   $("hint").textContent =
     m === 3
-      ? "Drag cards to move. Tap to flip. Right-click to rotate."
-      : "Scroll or pinch to zoom. Drag to tilt or pan above 120%. Tap the percentage to fit.";
+      ? "Tap to flip. Right-click to rotate."
+      : "Scroll or pinch to zoom. Drag to rotate. Tap the percentage to fit.";
   layout();
   paint();
 }
@@ -615,9 +603,8 @@ $("prev").onclick = () => {
 $("reset").onclick = () => {
   cards.sort((a, b) => a.index - b.index);
   cards.forEach((c) => {
-    c.rot = c.dx = c.dy = 0;
+    c.rot = 0;
     c.classList.remove("turned");
-    c.style.zIndex = "";
   });
   $("side").checked = $("bottom").checked = false;
   $("gap").value = 42;
@@ -626,8 +613,7 @@ $("reset").onclick = () => {
   setMode(0);
   reorder();
 };
-let drag,
-  layer = 1;
+let drag;
 const pointers = new Map();
 let pinch;
 function distance() {
@@ -651,11 +637,6 @@ table.onpointerdown = (e) => {
     c,
     yaw,
     pitch,
-    panX,
-    panY,
-    pan: !c || e.shiftKey || ($("zoom").value > 120 && !e.altKey),
-    x0: c?.dx,
-    y0: c?.dy,
   };
 };
 table.onpointermove = (e) => {
@@ -665,24 +646,18 @@ table.onpointermove = (e) => {
     return;
   }
   if (!drag) return;
-  const { c, x, y, x0, y0 } = drag,
+  const { x, y } = drag,
     dx = e.clientX - x,
     dy = e.clientY - y;
   if (Math.hypot(dx, dy) < 4 && !drag.moved) return;
   drag.moved = true;
-  if (mode === 3) {
-    c.dx = x0 + dx;
-    c.dy = y0 + dy;
-    c.style.zIndex = ++layer;
-    c.style.transform = `translate(${c.dx}px,${c.dy}px) rotate(${c.rot}deg)`;
-    return;
-  } else if (drag.pan) {
-    panX = drag.panX + dx;
-    panY = drag.panY + dy;
-  } else {
-    yaw = drag.yaw + dx * 0.4;
-    pitch = Math.max(-85, Math.min(85, drag.pitch - dy * 0.4));
+  if (mode === 3) return;
+  if ($("inspect").value !== "deck") {
+    $("inspect").value = "deck";
+    layout();
   }
+  yaw = drag.yaw + dx * 0.4;
+  pitch = Math.max(-90, Math.min(90, drag.pitch - dy * 0.4));
   view();
 };
 table.onpointerup = (e) => {
@@ -712,7 +687,7 @@ async function init() {
     throw Error("Missing maze assets");
   CARD_FACE_FILES.forEach((file, index) => {
     const c = document.createElement("div");
-    Object.assign(c, { file, index, dx: 0, dy: 0, rot: 0, className: "card" });
+    Object.assign(c, { file, index, rot: 0, className: "card" });
     c.innerHTML = `<div class="leaf"><div class="core"></div><div class="surface back"><img alt=""><i></i></div><img class="surface face" alt="${file}"></div>`;
     cards.push(c);
     deck.append(c);

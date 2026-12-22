@@ -2,9 +2,9 @@
 
 Interactive 54-card maze deck. Import this repository in Vercel using Other, with the repository root as the static site and no build command. For local use run `python3 -m http.server 8000` and open http://localhost:8000.
 
-Drag to change the viewing angle. Click to flip, right-click to rotate and use Grid to move individual cards. The two bevels combine. Material, foil, lighting, arrangement and rotation are previews. Maze style, ink and paper affect printed backs. Choose Backs to set the maze and paper colors or swap them. Choose Faces to set face paper and the two suit colors. Court accents and Joker shading stay intact. These colors apply to both preview and export.
+Drag to change the viewing angle. Click to flip and right-click to rotate an individual card. The two bevels combine. Material, foil, lighting, arrangement and rotation are previews. Maze style, ink and paper affect printed backs. Choose Backs to set the maze and paper colors or swap them. Choose Faces to set face paper and the two suit colors. Court accents and Joker shading stay intact. These colors apply to both preview and export.
 
-Zoom from 35% to 400% with the mouse wheel, two-finger pinch or zoom buttons. Click the percentage to center at 100%. Above 120%, drag the card to pan or hold Alt while dragging to tilt. Grid uses ordinary scrolling and Ctrl or Command with the wheel for zoom. Changes last for the current session.
+Zoom from 35% to 400% with the mouse wheel, two-finger pinch or zoom buttons. Click the percentage to center at 100%. The deck stays centered. Drag anywhere on the table to rotate at any zoom level. Grid uses ordinary scrolling and Ctrl or Command with the wheel for zoom. Changes last for the current session.
 
 Save deck generates paired, numbered RGB PNGs locally. Upload using matching numbers for unique backs. [MPC poker](https://www.makeplayingcards.com/pops/faq-photo.html) uses double the minimum pixel dimensions with identical bleed for all cards. Edge markings can shift or disappear with cutting tolerances. Order a proof.
 
@@ -18,4 +18,4 @@ After editing PNG masks in `customMazePatterns`, run `python3 pack_patterns.py` 
 
 ## Edge inspection
 
-In Deck, turn on Edge marks and select a side from the 3D view menu. Pan and zoom to inspect the straight portion of the cut, or return to 3D view to see both bevels. Four cached textures follow the card order, flips and rotations. Each row samples the outermost maze cells of one card. The preview exaggerates ink depth and approximates foil color. Actual edge visibility depends on cutting and stock. This overlay never enters print exports.
+In Deck, turn on Edge marks and select a side from the 3D view menu. Zoom to inspect the straight portion of the cut, or return to 3D view to see both bevels. Four cached textures follow the card order, flips and rotations. Each row samples the outermost maze cells of one card. The preview exaggerates ink depth and approximates foil color. Actual edge visibility depends on cutting and stock. This overlay never enters print exports.
