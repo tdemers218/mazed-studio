@@ -1,6 +1,7 @@
-// The middle tone is also the flat RGB approximation used for print proofs.
+// Keep the existing RGB proof independent of the satin preview's lighting.
+const goldProof = "#ce9220";
 const metals = {
-  Gold: ["#482007", "#925009", "#ce9220", "#f3c74a", "#ffe584", "#fffbd5"],
+  Gold: ["#90743e", "#b49957", "#cfb36d", "#e3c983", "#f5df9e", "#fff4cb"],
   Silver: ["#161a22", "#555f71", "#a3abba", "#d6dce2", "#e9f2ff", "#ffffff"],
   "Rose gold": [
     "#451711",
@@ -27,6 +28,8 @@ const finishes = {},
   textures = new Map();
 function swatch(name) {
   const c = metals[name];
+  if (name === "Gold")
+    return `linear-gradient(115deg,${c[2]},${c[5]} 32%,${c[3]} 54%,${c[1]} 85%,${c[2]})`;
   return `linear-gradient(128deg,${[c[1], c[3], c[5], c[2], c[0], c[3], c[4]].join(",")})`;
 }
 // Sample a studio environment once. The camera moves the reflection across
@@ -48,28 +51,50 @@ function metalTexture(name) {
   let seed = 6121;
   const rand = () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296 - 0.5;
+  // Soft studio reflection on satin gold. Keep the highlight wider than
+  // the maze detail, with no periodic dark seams across the paper.
+  function satinGold(x, y, grain) {
+    const u = x + 0.34 * y - 0.655;
+    const v = y - 0.3 * x - 0.32;
+    const reflection = bell(u / 0.136) * bell(v / 0.62);
+    const fill = bell((u + 0.34) / 0.21);
+    return (
+      0.38 +
+      0.43 * reflection +
+      0.09 * bell(u / 0.047) +
+      0.21 * fill -
+      0.18 * bell((u - 0.245) / 0.126) +
+      0.065 * Math.cos(7 * v) +
+      grain * 0.18 +
+      rand() * 0.036
+    );
+  }
   for (let j = 0; j < size; j++) {
     const y = j / size,
       grain = rand() * 0.045;
     for (let i = 0; i < size; i++) {
       const x = i / size;
-      const u = x + 0.36 * y + 0.028 * Math.sin(7 * y + 4 * x) + 0.001 * rand();
-      const v = y - 0.46 * x;
-      const band = (u * 2.6) % 1;
-      // A wide softbox, a narrow kicker and the dark gaps between panels.
-      const panel = bell((band - 0.26) / 0.148);
-      const strip = bell((band - 0.68) / 0.047);
-      const shine = bell((v - 0.225) / 0.083);
-      let l =
-        0.43 +
-        0.18 * Math.cos(17 * v + 2 * x) +
-        0.49 * panel +
-        0.37 * strip -
-        0.29 * bell((band - 0.56) / 0.077) +
-        0.28 * shine +
-        0.16 * bell((band - 0.31) / 0.016) +
-        grain +
-        rand() * 0.085;
+      let l, u, v;
+      if (name === "Gold") l = satinGold(x, y, grain);
+      else {
+        u = x + 0.36 * y + 0.028 * Math.sin(7 * y + 4 * x) + 0.001 * rand();
+        v = y - 0.46 * x;
+        const band = (u * 2.6) % 1;
+        // A wide softbox, a narrow kicker and the dark gaps between panels.
+        const panel = bell((band - 0.26) / 0.148);
+        const strip = bell((band - 0.68) / 0.047);
+        const shine = bell((v - 0.225) / 0.083);
+        l =
+          0.43 +
+          0.18 * Math.cos(17 * v + 2 * x) +
+          0.49 * panel +
+          0.37 * strip -
+          0.29 * bell((band - 0.56) / 0.077) +
+          0.28 * shine +
+          0.16 * bell((band - 0.31) / 0.016) +
+          grain +
+          rand() * 0.085;
+      }
       l = Math.min(4.999, Math.max(0, l * 5));
       const a = Math.floor(l),
         t = l - a,
@@ -130,7 +155,7 @@ function chooseColor(name, hex) {
   const id = editing;
   if (!id) return;
   finishes[id] = name;
-  if (name) $(id).value = metals[name][2];
+  if (name) $(id).value = name === "Gold" ? goldProof : metals[name][2];
   else if (hex) $(id).value = hex;
   refreshSwatches();
   $(id).dispatchEvent(new Event("input"));

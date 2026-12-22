@@ -245,7 +245,7 @@ for (const [name, a, b] of [
   ["Evergreen", "#154839", "#deefcc"],
   ["Porcelain", "#2057ab", "#fafafa"],
   ["Copper", "#ecc1a1", "#482536"],
-  ["Midnight gold", "#ce9220", "#101823"],
+  ["Midnight gold", goldProof, "#101823"],
 ]) {
   const btn = document.createElement("button");
   btn.title = name;
@@ -335,7 +335,10 @@ function drawCuts() {
         shift + canvas.width * 1.45,
         canvas.height * 0.5,
       );
-      const stops = [1, 3, 5, 2, 0, 3, 4, 2, 5, 1];
+      const stops =
+        name === "Gold"
+          ? [1, 2, 3, 5, 3, 2, 1, 2]
+          : [1, 3, 5, 2, 0, 3, 4, 2, 5, 1];
       stops.forEach((tone, i) =>
         grad.addColorStop(i / (stops.length - 1), metals[name][tone]),
       );
