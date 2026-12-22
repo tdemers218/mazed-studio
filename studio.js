@@ -9,10 +9,46 @@ let mode = 0,
   yaw = -19,
   roll = -12,
   revision = 0;
-function svg(file, width, height, bleed = 0) {
+let renderer;
+const pending = new Set();
+function markup(file) {
+  const maze = getMazeForCard(file);
+  if (renderer === undefined) {
+    try {
+      renderer = new Worker("renderer.js");
+      renderer.onerror = () => {
+        renderer.terminate();
+        renderer = null;
+        for (const reject of pending) reject();
+        pending.clear();
+      };
+    } catch {
+      renderer = null;
+    }
+  }
+  if (!renderer) return renderLabyrinthBack(maze);
+  const style = mazeStrokeStyle;
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const fallback = () => {
+      port1.close();
+      resolve(renderLabyrinthBack(maze, style));
+    };
+    pending.add(fallback);
+    port1.onmessage = (e) => {
+      pending.delete(fallback);
+      port1.close();
+      resolve(e.data);
+    };
+    renderer.postMessage({ maze, style, ink: BACK_MAZE, paper: BACK_BG }, [
+      port2,
+    ]);
+  });
+}
+async function svg(file, width, height, bleed = 0) {
   const dx = (55 * bleed) / (width - 2 * bleed),
     dy = (77 * bleed) / (height - 2 * bleed);
-  return renderLabyrinthBack(getMazeForCard(file))
+  return (await markup(file))
     .replace(
       "<svg ",
       `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `,
@@ -31,8 +67,10 @@ async function imageFrom(source) {
     if (typeof source !== "string") URL.revokeObjectURL(url);
   }
 }
-function art(file, w, h, b) {
-  return imageFrom(new Blob([svg(file, w, h, b)], { type: "image/svg+xml" }));
+async function art(file, w, h, b) {
+  return imageFrom(
+    new Blob([await svg(file, w, h, b)], { type: "image/svg+xml" }),
+  );
 }
 const sources = new Map();
 async function faceBlob(file) {
@@ -63,10 +101,24 @@ async function faceBlob(file) {
 let faceGeneration = 0;
 async function refreshFaces() {
   const gen = ++faceGeneration;
-  for (const card of [...cards].reverse()) {
+  const visible = compactDeck()
+    ? [cards.at(-1), cards[0]]
+    : [...cards].reverse();
+  for (const card of visible) {
+    if (!card) continue;
+    const key = ["facePaper", "blackInk", "redInk"]
+      .map((id) => $(id).value)
+      .join("");
+    if (card.frontKey === key) continue;
+    if (key === "#ffffff#000000#c8102e") {
+      card.querySelector(".face").src = "img/cards/" + card.file;
+      card.frontKey = key;
+      continue;
+    }
     const blob = await faceBlob(card.file);
     if (gen !== faceGeneration) return;
     if (card.faceURL) URL.revokeObjectURL(card.faceURL);
+    card.frontKey = key;
     card.faceURL = URL.createObjectURL(blob);
     card.querySelector(".face").src = card.faceURL;
   }
@@ -121,33 +173,94 @@ for (const [name, a, b] of [
   $("palettes").append(btn);
 }
 labels();
+// Straight runs with round caps have the same silhouette as the print paths.
+// Use one scalable mask per card instead of encoding and decoding preview PNGs.
+function classicMask(file) {
+  const maze = getMazeForCard(file);
+  let d = "";
+  for (let axis = 0; axis < 2; axis++) {
+    const size = axis ? 77 : 55,
+      count = axis ? 55 : 77;
+    for (let j = 0; j < count; j++) {
+      const wall = (i) => (axis ? !maze[i][j] : !maze[j][i]);
+      for (let i = 0; i < size; i++) {
+        if (!wall(i)) continue;
+        const start = i;
+        while (i + 1 < size && wall(i + 1)) i++;
+        const from = start === 0 ? 0 : start + 0.5,
+          to = i === size - 1 ? size : i + 0.5;
+        if (axis && from === to) continue;
+        d += axis ? `M${j + 0.5} ${from}V${to}` : `M${from} ${j + 0.5}H${to}`;
+      }
+    }
+  }
+  return new Blob(
+    [
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 55 77"><path d="${d}" fill="none" stroke="black" stroke-linecap="round"/></svg>`,
+    ],
+    { type: "image/svg+xml" },
+  );
+}
+function compactDeck() {
+  return !mode && !$("side").checked && !$("bottom").checked;
+}
+function applyPreview(card, url, key) {
+  if (card.url && card.url !== card.classic) URL.revokeObjectURL(card.url);
+  card.key = key;
+  card.url = url;
+  const img = card.querySelector(".back img");
+  if (url === card.classic) img.removeAttribute("src");
+  else img.src = url;
+  card.querySelector("i").style.maskImage = "url(" + url + ")";
+}
 async function paint() {
+  refreshFaces();
   const current = ++revision;
   BACK_MAZE = $("ink").value;
   BACK_BG = $("paper").value;
   mazeStrokeStyle = $("stylePick").value;
   root.setProperty("--ink", BACK_MAZE);
-  deck.classList.toggle("plain", mazeStrokeStyle === "solid");
   root.setProperty("--paper", BACK_BG);
-  const canvas = document.createElement("canvas");
-  for (const card of [...cards].reverse()) {
-    const w = card === cards.at(-1) ? 1500 : 450;
-    const key =
-      mazeStrokeStyle + (mazeStrokeStyle === "solid" ? "" : BACK_MAZE);
-    if (card.key === key && card.resolution === w) continue;
-    canvas.width = w;
-    canvas.height = w * 1.4;
-    const img = await art(card.file, w, canvas.height, 0);
-    if (current !== revision) return;
-    canvas.getContext("2d").drawImage(img, 0, 0);
-    const blob = await new Promise((r) => canvas.toBlob(r));
-    if (current !== revision) return;
-    if (card.url) URL.revokeObjectURL(card.url);
-    card.key = key;
-    card.resolution = w;
-    card.url = URL.createObjectURL(blob);
-    card.querySelector("img").src = card.url;
-    card.querySelector("i").style.maskImage = "url(" + card.url + ")";
+  const solid = mazeStrokeStyle === "solid";
+  deck.classList.toggle("plain", solid);
+
+  const order = compactDeck() ? [cards.at(-1), cards[0]] : [...cards].reverse();
+  if (!solid) {
+    // Overlap the worker, SVG decoding and PNG encoding, with a fixed memory bound.
+    async function renderQueue() {
+      const canvas = document.createElement("canvas");
+      while (order.length && current === revision) {
+        const card = order.shift();
+        if (!card) continue;
+        const w = card === cards.at(-1) ? 1200 : 385;
+        const key = mazeStrokeStyle + BACK_MAZE + w;
+        if (card.key === key) continue;
+        canvas.width = w;
+        canvas.height = Math.round(w * 1.4);
+        const img = await art(card.file, w, canvas.height, 0);
+        if (current !== revision) return;
+        canvas.getContext("2d").drawImage(img, 0, 0);
+        const blob = await new Promise((r) => canvas.toBlob(r));
+        if (current !== revision) return;
+        applyPreview(card, URL.createObjectURL(blob), key);
+      }
+    }
+    return Promise.all(
+      Array.from({ length: Math.min(order.length, 3) }, renderQueue),
+    );
+  }
+  let start = performance.now();
+  for (const card of order) {
+    if (!card) continue;
+    if (card.key !== "solid") {
+      card.classic ??= URL.createObjectURL(classicMask(card.file));
+      applyPreview(card, card.classic, "solid");
+    }
+    if (performance.now() - start > 7) {
+      await new Promise(requestAnimationFrame);
+      if (current !== revision) return;
+      start = performance.now();
+    }
   }
 }
 const foils = [
@@ -159,13 +272,35 @@ const foils = [
 let panX = 0,
   panY = 0,
   frame;
+let lightTimer,
+  lastLight = 0;
 function view() {
-  root.setProperty("--light", 50 + yaw * 0.6 + pitch * 0.3 + "%");
+  if ($("finish").selectedIndex) {
+    const light =
+      Math.max(0, Math.min(100, 50 + yaw * 0.6 + pitch * 0.3)) + "%";
+    // Keep the exposed card responsive without repainting 53 gradients on each pointer event.
+    const top = cards.at(-1);
+    if (top) top.style.setProperty("--light", light);
+    clearTimeout(lightTimer);
+    const settle = () => {
+      deck.style.setProperty("--light", light);
+      lastLight = performance.now();
+    };
+    if (performance.now() - lastLight > 110) settle();
+    else lightTimer = setTimeout(settle, 110);
+  }
+  const z = $("zoom").value / 100;
   deck.style.transform =
     mode === 3
       ? "none"
-      : `translate(${panX}px,${panY}px) rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg)`;
+      : `translate(${panX}px,${panY}px) rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg) scale3d(${z},${z},${z})`;
 }
+function updateZoom() {
+  if (mode === 3) return layout();
+  $("scale").textContent = $("zoom").value + "%";
+  view();
+}
+$("zoom").oninput = updateZoom;
 function zoomTo(n, x = 0, y = 0) {
   const old = +$("zoom").value;
   $("zoom").value = Math.round(n);
@@ -173,7 +308,7 @@ function zoomTo(n, x = 0, y = 0) {
   panX = x + (panX - x) * factor;
   panY = y + (panY - y) * factor;
   cancelAnimationFrame(frame);
-  frame = requestAnimationFrame(layout);
+  frame = requestAnimationFrame(updateZoom);
 }
 $("plus").onclick = () => zoomTo(+$("zoom").value + 25);
 $("minus").onclick = () => zoomTo(+$("zoom").value - 25);
@@ -209,7 +344,7 @@ function layout() {
   const span = mode === 2 ? 1 + s * 5 : mode === 1 ? 1 + s * 4.2 : 1;
   const width = flat
     ? Math.min(W - 22, Math.min(145, W / 2 - 24) * z)
-    : Math.min(W / (span + x + 0.75), H / (1.85 + y + mode * 0.12), 410) * z;
+    : Math.min(W / (span + x + 0.75), H / (1.85 + y + mode * 0.12), 410);
   const t = (width * $("stock").value) / 63.5;
   $("mm").value = $("stock").value + " mm";
   $("gap").disabled = flat || (!mode && !x && !y);
@@ -218,17 +353,18 @@ function layout() {
   root.setProperty("--cw", width + "px");
   root.setProperty("--half", t / 2 + "px");
   root.setProperty("--edge", $("edge").value);
-  root.setProperty("--light", 50 + yaw * 0.6 + pitch * 0.3 + "%");
+
   let foil = foils[$("finish").selectedIndex];
   root.setProperty(
     "--foil",
-    foil === "none"
-      ? ""
-      : "linear-gradient(118deg," + foil + ")",
+    foil === "none" ? "" : "linear-gradient(118deg," + foil + ")",
   );
   table.classList.toggle("flat", flat);
+  deck.classList.toggle("compact", compactDeck());
   view();
   cards.forEach((card, i) => {
+    if (i !== 53 && card.style.getPropertyValue("--light"))
+      card.style.removeProperty("--light");
     const u = i / 53 - 0.5,
       a = mode === 1 ? u * s * 2.65 : 0;
     const dx =
@@ -255,6 +391,7 @@ function setMode(m) {
       ? "Drag cards to move. Tap to flip. Right-click to rotate."
       : "Scroll or pinch to zoom. Drag to tilt or pan above 120%. Tap the percentage to fit.";
   layout();
+  paint();
 }
 function reorder() {
   deck.replaceChildren(...cards);
@@ -265,10 +402,15 @@ function reorder() {
 Array.from($("modes").children).forEach(
   (b, i) => (b.onclick = () => setMode(i)),
 );
-for (let id of ["edge", "stock", "finish", "zoom", "gap"])
-  $(id).oninput = layout;
+for (let id of ["edge", "stock", "finish", "gap"]) $(id).oninput = layout;
 for (let id of ["side", "bottom"])
-  $(id).onchange = () => (mode === 3 ? setMode(0) : layout());
+  $(id).onchange = () => {
+    if (mode === 3) setMode(0);
+    else {
+      layout();
+      paint();
+    }
+  };
 $("stylePick").onchange = () => {
   if (
     $("stylePick").value === "bevel" &&
@@ -381,7 +523,7 @@ table.onpointermove = (e) => {
     c.dx = x0 + dx;
     c.dy = y0 + dy;
     c.style.zIndex = ++layer;
-    layout();
+    c.style.transform = `translate(${c.dx}px,${c.dy}px) rotate(${c.rot}deg)`;
     return;
   } else if (drag.pan) {
     panX = drag.panX + dx;
@@ -417,7 +559,7 @@ async function init() {
   CARD_FACE_FILES.forEach((file, index) => {
     const c = document.createElement("div");
     Object.assign(c, { file, index, dx: 0, dy: 0, rot: 0, className: "card" });
-    c.innerHTML = `<div class="leaf"><div class="core"></div><div class="surface back"><img alt=""><i></i></div><img class="surface face" alt="${file}" src="img/cards/${file}"></div>`;
+    c.innerHTML = `<div class="leaf"><div class="core"></div><div class="surface back"><img alt=""><i></i></div><img class="surface face" alt="${file}"></div>`;
     cards.push(c);
     deck.append(c);
     pick.add(new Option(file.slice(0, -4).replace("-", " "), file));
@@ -425,7 +567,6 @@ async function init() {
   setMode(0);
   showSide($("faces").getAttribute("aria-pressed") === "true");
   $("save").disabled = false;
-  await paint();
 }
 init().catch((e) => {
   $("hint").textContent = e.message;

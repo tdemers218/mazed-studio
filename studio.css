@@ -225,7 +225,7 @@ fieldset {
   mask-size: 100% 100%;
   background: var(--foil, var(--matte, transparent));
   background-size: 300% 300%;
-  background-position: var(--light) 50%;
+  background-position: var(--light, 50%) 50%;
 }
 .back:after {
   content: "";
@@ -481,4 +481,14 @@ input::-webkit-color-swatch {
   .zoom input {
     display: none;
   }
+}
+/* Retain the individual stock edges and both exposed sides. */
+.compact .card:not(:first-child):not(:last-child) .surface {
+  display: none;
+}
+#deck:not(.compact) .card:not(:first-child) .core {
+  box-shadow: 0 1px 1px #24190d55;
+}
+#table:not(.flat) #deck {
+  will-change: transform;
 }

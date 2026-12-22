@@ -11,3 +11,7 @@ Save deck generates paired, numbered RGB PNGs locally. Upload using matching num
 [Legends](https://legendsplayingcards.com/pages/custom) provides project templates. The custom option generates 600 dpi PNG proofs from trim and bleed measurements. Use a poker aspect ratio to avoid distortion. Confirm file type, color space, foil plates and imposition with prepress before production. No foil separations are generated.
 
 Card artwork retains embedded credits and license information. See also the original [source inventory](img/cards/attributions.json). ZIP compression uses [fflate](fflate-LICENSE).
+
+## Maintaining the artwork
+
+After editing PNG masks in `customMazePatterns`, run `python3 pack_patterns.py` and commit the updated `patterns.js`. The browser loads this bundle in a single request. No build step is needed on Vercel.

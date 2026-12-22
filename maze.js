@@ -244,7 +244,7 @@ function loadPatternMask(src) {
             }
         };
         image.onerror = () => reject(new Error(`Failed to load ${src}`));
-        image.src = src;
+        image.src = typeof patterns !== "undefined" && patterns[src.split("/").pop()] || src;
     });
 }
 
