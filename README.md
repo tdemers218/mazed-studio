@@ -2,7 +2,7 @@
 
 Interactive 54-card maze deck. Import this repository in Vercel using Other, with the repository root as the static site and no build command. For local use run `python3 -m http.server 8000` and open http://localhost:8000.
 
-Drag to change the viewing angle. Click to flip and right-click to rotate an individual card. The two bevels combine. Material, foil, lighting, arrangement and rotation are previews. Maze style, ink and paper affect printed backs. Choose Backs to set the maze and paper colors or swap them. Choose Faces to set face paper and the two suit colors. Court accents and Joker shading stay intact. These colors apply to both preview and export.
+In Fan and Spread, drag sideways to spin the arrangement through 360° and vertically to tilt up to 58° in either direction. At 100% zoom the cards fit the viewport as they turn. Deck retains full side and edge views. Click to flip and right-click to rotate an individual card. The two bevels combine. Material, foil, lighting, arrangement and rotation are previews. Maze style, ink and paper affect printed backs. Choose Backs to set the maze and paper colors or swap them. Choose Faces to set face paper and the two suit colors. Court accents and Joker shading stay intact. These colors apply to both preview and export.
 
 Zoom from 35% to 400% with the mouse wheel, two-finger pinch or zoom buttons. Click the percentage to center at 100%. The deck stays centered. Drag anywhere on the table to rotate at any zoom level. Grid uses ordinary scrolling and Ctrl or Command with the wheel for zoom. Changes last for the current session.
 

@@ -417,10 +417,52 @@ const foils = [
 let frame;
 let lightTimer,
   lastLight = 0;
+const isArrangement = () => mode === 1 || mode === 2;
+const radians = Math.PI / 180;
+const maxTilt = 58;
+const corners = [];
+let halfWidth, halfHeight;
+
+// Fit the rotated spread at 100% without reading layout during a drag.
+// Perspective projects x to x / (1 - z / distance), likewise for y.
+function arrangementFit(angle, tilt) {
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  const ct = Math.cos(tilt),
+    st = Math.sin(tilt);
+  let extent = 1;
+  for (let i = 0; i < corners.length; i += 3) {
+    const x = corners[i],
+      y = corners[i + 1],
+      z = corners[i + 2];
+    const across = x * cos - y * sin;
+    const along = x * sin + y * cos;
+    const depth = along * st + z * ct;
+    extent = Math.max(
+      extent,
+      Math.max(
+        Math.abs(across) / halfWidth,
+        Math.abs(along * ct - z * st) / halfHeight,
+      ) +
+        depth / 1700,
+    );
+  }
+  return 1 / extent;
+}
+
 function view() {
+  const orbit = isArrangement();
+  const angle = orbit ? roll + yaw : roll;
+  const tilt = orbit ? Math.max(-maxTilt, Math.min(maxTilt, pitch)) : pitch;
   if ($("finish").selectedIndex) {
     const light =
-      Math.max(0, Math.min(100, 50 + yaw * 0.6 + pitch * 0.3)) + "%";
+      Math.max(
+        0,
+        Math.min(
+          100,
+          50 + (orbit ? 40 * Math.sin(yaw * radians) : yaw * 0.6) + tilt * 0.3,
+        ),
+      ) + "%";
     // Keep the exposed card responsive without repainting 53 gradients on each pointer event.
     const top = cards.at(-1);
     if (top) top.style.setProperty("--light", light);
@@ -432,11 +474,12 @@ function view() {
     if (performance.now() - lastLight > 110) settle();
     else lightTimer = setTimeout(settle, 110);
   }
-  const z = $("zoom").value / 100;
+  const fit = orbit ? arrangementFit(angle * radians, tilt * radians) : 1;
+  const z = (fit * $("zoom").value) / 100;
   deck.style.transform =
     mode === 3
       ? "none"
-      : `rotateX(${pitch}deg) rotateY(${yaw}deg) rotateZ(${roll}deg) scale3d(${z},${z},${z})`;
+      : `rotateX(${tilt}deg) rotateY(${orbit ? 0 : yaw}deg) rotateZ(${angle}deg) scale3d(${z},${z},${z})`;
 }
 function updateZoom() {
   if (mode === 3) return layout();
@@ -496,7 +539,9 @@ function layout() {
   );
   table.classList.toggle("flat", flat);
   deck.classList.toggle("compact", compactDeck());
-  view();
+  corners.length = 0;
+  halfWidth = Math.max(1, W / 2 - 10);
+  halfHeight = Math.max(1, H / 2 - 10);
   cards.forEach((card, i) => {
     if (i !== 53 && card.style.getPropertyValue("--light"))
       card.style.removeProperty("--light");
@@ -506,10 +551,25 @@ function layout() {
       (x * u + Math.sin(a) * 1.45 + (mode === 2 ? u * s * 5 : 0)) * width;
     const dy =
       (-y * u + (1 - Math.cos(a)) * 1.45 - (mode === 1 ? s * 0.18 : 0)) * width;
+    const depth = u * 53 * t;
+    if (isArrangement()) {
+      const cos = Math.cos(a),
+        sin = Math.sin(a);
+      for (const cx of [-width / 2, width / 2]) {
+        for (const cy of [-width * 0.7, width * 0.7]) {
+          corners.push(
+            dx + cx * cos - cy * sin,
+            dy + cx * sin + cy * cos,
+            depth,
+          );
+        }
+      }
+    }
     card.style.transform = flat
       ? `rotate(${card.rot}deg)`
-      : `translate3d(${dx - width / 2}px,${dy - width * 0.7}px,${u * 53 * t}px) rotate(${(a * 180) / Math.PI + card.rot}deg)`;
+      : `translate3d(${dx - width / 2}px,${dy - width * 0.7}px,${depth}px) rotate(${(a * 180) / Math.PI + card.rot}deg)`;
   });
+  view();
   positionCuts(width, t, x, y);
   pick.value = cards.at(-1)?.file || "";
 }
@@ -526,7 +586,7 @@ function setMode(m) {
   $("hint").textContent =
     m === 3
       ? "Tap to flip. Right-click to rotate."
-      : "Scroll or pinch to zoom. Drag to rotate. Tap the percentage to fit.";
+      : "Drag sideways to spin or up and down to tilt. Scroll or pinch to zoom.";
   layout();
   paint();
 }
@@ -657,7 +717,13 @@ table.onpointermove = (e) => {
     layout();
   }
   yaw = drag.yaw + dx * 0.4;
-  pitch = Math.max(-90, Math.min(90, drag.pitch - dy * 0.4));
+  const limit = isArrangement() ? maxTilt : 90;
+  pitch = Math.max(-limit, Math.min(limit, drag.pitch - dy * 0.4));
+  // Reverse immediately when dragging away from either tilt limit.
+  if (Math.abs(pitch) === limit) {
+    drag.pitch = pitch;
+    drag.y = e.clientY;
+  }
   view();
 };
 table.onpointerup = (e) => {
