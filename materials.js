@@ -1,36 +1,55 @@
 // Keep the existing RGB proof independent of the satin preview's lighting.
-const goldProof = "#ce9220";
+const proofColors = {
+  Gold: "#ce9220",
+  Silver: "#a3abba",
+  "Rose gold": "#d48973",
+  Copper: "#bf612c",
+  Sapphire: "#1c67be",
+  Emerald: "#119471",
+  Violet: "#9752ca",
+  Holographic: "#96cbd9",
+};
 const metals = {
   Gold: ["#90743e", "#b49957", "#cfb36d", "#e3c983", "#f5df9e", "#fff4cb"],
-  Silver: ["#161a22", "#555f71", "#a3abba", "#d6dce2", "#e9f2ff", "#ffffff"],
+  Silver: ["#777d86", "#989fa9", "#b6bdc6", "#cbd1d9", "#dee4eb", "#f9fbff"],
   "Rose gold": [
-    "#451711",
-    "#974735",
-    "#d48973",
-    "#f1b298",
-    "#ffdfc9",
-    "#fff8ef",
+    "#965f58",
+    "#b27b71",
+    "#ce988a",
+    "#e1ad9e",
+    "#f2cabb",
+    "#ffe8da",
   ],
-  Copper: ["#3e1205", "#86320c", "#bf612c", "#ee8b45", "#ffc38c", "#fff2de"],
-  Sapphire: ["#030d39", "#0b3175", "#1c67be", "#5ca5fd", "#92defe", "#f3feff"],
-  Emerald: ["#011d1d", "#035442", "#119471", "#49d5a6", "#8effda", "#eefff7"],
-  Violet: ["#220c40", "#532481", "#9752ca", "#cb8afa", "#eec2ff", "#fff4ff"],
+  Copper: ["#854525", "#a96037", "#c17b4e", "#d89464", "#ecaf7f", "#ffdab2"],
+  Sapphire: ["#244776", "#35649e", "#4f82bb", "#6d9cd2", "#96bde9", "#d1e6ff"],
+  Emerald: ["#195b4a", "#2c7963", "#4a9980", "#69b198", "#96ceb3", "#d6f5df"],
+  Violet: ["#62457d", "#8261a1", "#9c7bbc", "#b296d0", "#cdb7e8", "#eee3ff"],
   Holographic: [
-    "#302748",
-    "#846ca1",
-    "#96cbd9",
-    "#b9edfa",
-    "#ffdaf8",
-    "#ffffff",
+    "#737990",
+    "#979fb4",
+    "#b1bdce",
+    "#c8d3df",
+    "#dae4ef",
+    "#f3f6ff",
   ],
 };
+const satinStops = [1, 2, 3, 5, 3, 2, 1, 2];
+const prismStops = [
+  "#a7a4ce",
+  "#b0d9e6",
+  "#f6efff",
+  "#efd2de",
+  "#d9d7a8",
+  "#a4d5cf",
+  "#9fa4cf",
+];
 const finishes = {},
   textures = new Map();
 function swatch(name) {
   const c = metals[name];
-  if (name === "Gold")
-    return `linear-gradient(115deg,${c[2]},${c[5]} 32%,${c[3]} 54%,${c[1]} 85%,${c[2]})`;
-  return `linear-gradient(128deg,${[c[1], c[3], c[5], c[2], c[0], c[3], c[4]].join(",")})`;
+  if (name === "Holographic")
+    return "linear-gradient(115deg," + prismStops.join(",") + ")";
+  return `linear-gradient(115deg,${c[2]},${c[5]} 32%,${c[3]} 54%,${c[1]} 85%,${c[2]})`;
 }
 // Sample a studio environment once. The camera moves the reflection across
 // the masked print areas rather than rebuilding the texture on every frame.
@@ -51,9 +70,9 @@ function metalTexture(name) {
   let seed = 6121;
   const rand = () =>
     (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296 - 0.5;
-  // Soft studio reflection on satin gold. Keep the highlight wider than
+  // Soft studio reflection on satin foil. Keep the highlight wider than
   // the maze detail, with no periodic dark seams across the paper.
-  function satinGold(x, y, grain) {
+  function satinReflection(x, y, grain) {
     const u = x + 0.34 * y - 0.655;
     const v = y - 0.3 * x - 0.32;
     const reflection = bell(u / 0.136) * bell(v / 0.62);
@@ -74,35 +93,19 @@ function metalTexture(name) {
       grain = rand() * 0.045;
     for (let i = 0; i < size; i++) {
       const x = i / size;
-      let l, u, v;
-      if (name === "Gold") l = satinGold(x, y, grain);
-      else {
-        u = x + 0.36 * y + 0.028 * Math.sin(7 * y + 4 * x) + 0.001 * rand();
-        v = y - 0.46 * x;
-        const band = (u * 2.6) % 1;
-        // A wide softbox, a narrow kicker and the dark gaps between panels.
-        const panel = bell((band - 0.26) / 0.148);
-        const strip = bell((band - 0.68) / 0.047);
-        const shine = bell((v - 0.225) / 0.083);
-        l =
-          0.43 +
-          0.18 * Math.cos(17 * v + 2 * x) +
-          0.49 * panel +
-          0.37 * strip -
-          0.29 * bell((band - 0.56) / 0.077) +
-          0.28 * shine +
-          0.16 * bell((band - 0.31) / 0.016) +
-          grain +
-          rand() * 0.085;
-      }
-      l = Math.min(4.999, Math.max(0, l * 5));
+      const l = Math.min(4.999, Math.max(0, satinReflection(x, y, grain) * 5));
+      // A slower spectral shift keeps the broad highlight readable.
+      const phase =
+        name === "Holographic"
+          ? 12 * x + 6 * y + 1.3 * Math.sin(4 * y - 2 * x)
+          : 0;
       const a = Math.floor(l),
         t = l - a,
         k = (j * size + i) * 4;
       for (let n = 0; n < 3; n++) {
         let value = tones[a][n] * (1 - t) + tones[a + 1][n] * t;
         if (name === "Holographic")
-          value += 76 * Math.sin(36 * u + 11 * Math.sin(5 * v) + 2.094 * n);
+          value += (32 - 2 * l) * Math.sin(phase + 2.094 * n);
         image.data[k + n] = value;
       }
       image.data[k + 3] = 255;
@@ -155,7 +158,7 @@ function chooseColor(name, hex) {
   const id = editing;
   if (!id) return;
   finishes[id] = name;
-  if (name) $(id).value = name === "Gold" ? goldProof : metals[name][2];
+  if (name) $(id).value = proofColors[name];
   else if (hex) $(id).value = hex;
   refreshSwatches();
   $(id).dispatchEvent(new Event("input"));
