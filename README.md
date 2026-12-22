@@ -21,3 +21,9 @@ After editing PNG masks in `customMazePatterns`, run `python3 pack_patterns.py` 
 ## Edge inspection
 
 In Deck, turn on Edge marks and select a side from the 3D view menu. Zoom to inspect the straight portion of the cut, or return to 3D view to see both bevels. Four cached textures follow the card order, flips and rotations. Each row samples the outermost maze cells of one card. The preview exaggerates ink depth and approximates foil color. Actual edge visibility depends on cutting and stock. This overlay never enters print exports.
+
+## Stock previews
+
+On a phone, open Stock and use the arrows to compare the papers, or choose one from the menu. Collapse the tools with the chevron for a larger preview. The initial stock is MakePlayingCards S30. The selected stock changes the simulated surface, sheen, edge core and deck depth. It does not select a printer, change export geometry or place an order.
+
+Preset names and finish characteristics follow the [MakePlayingCards catalog](https://www.makeplayingcards.com/pops/card-types.html) and [Legends print guide](https://legendsplayingcards.com/pages/print-techniques). Surface relief is illustrative. Thickness values are modeling estimates, except for the conversion of P10's published 13 pt. S20 is modeled at half the S30 thickness. Check physical samples before sizing a tuck box.

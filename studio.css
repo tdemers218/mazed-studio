@@ -262,25 +262,6 @@ fieldset {
 .flat .card {
   position: relative;
 }
-@media (max-width: 760px) {
-  main {
-    display: block;
-  }
-  section {
-    position: relative;
-    height: 65dvh;
-    min-height: 430px;
-  }
-  header {
-    height: 62px;
-  }
-  strong {
-    font-size: 18px;
-  }
-  nav button {
-    padding: 8px 11px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .leaf {
     transition: none;
@@ -288,20 +269,6 @@ fieldset {
 }
 .flat .card {
   touch-action: none;
-}
-@media (max-width: 760px) {
-  section {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    height: 54dvh;
-    min-height: 320px;
-  }
-}
-@media (max-height: 560px) {
-  section {
-    position: relative;
-  }
 }
 .switch,
 .colors,
@@ -426,41 +393,6 @@ input::-webkit-color-swatch {
   }
   .zoom {
     right: 16px;
-  }
-}
-@media (max-width: 760px) {
-  .zoom,
-  footer {
-    bottom: 10px;
-  }
-  nav {
-    top: 10px;
-  }
-  footer {
-    left: 8px;
-  }
-  .zoom {
-    right: 8px;
-  }
-  footer > * {
-    padding: 8px;
-  }
-  #pick {
-    max-width: 112px;
-  }
-  #table {
-    inset: 60px 0 58px;
-  }
-}
-@media (max-width: 380px) {
-  footer > * {
-    padding: 8px 4px;
-  }
-  .zoom button {
-    padding: 5px;
-  }
-  #pick {
-    max-width: 92px;
   }
 }
 .plain .back {
@@ -628,4 +560,637 @@ aside .colorsTitle:nth-child(2) {
 #deck:not(.underside) .card:not(.turned) .back,
 #deck.underside .card.turned .back {
   z-index: 1;
+}
+
+/* Paper relief is a preview layer, independent of the print artwork. */
+body {
+  --grain: none;
+  --gloss: 0.08;
+  --relief: 0.09;
+  --repeat: 5px;
+}
+body[data-paper="polished"] {
+  --gloss: 0.16;
+}
+body[data-paper="plastic"] {
+  --gloss: 0.25;
+}
+body[data-paper="classic"] {
+  --grain:
+    radial-gradient(ellipse at 35% 35%, #0008, transparent 46%),
+    radial-gradient(ellipse at 60% 65%, white, transparent 45%);
+  --repeat: 3.4px;
+  --relief: 0.08;
+}
+body:is([data-paper="linen"], [data-paper="light"]) {
+  --grain:
+    linear-gradient(90deg, #0006, transparent 45%, #fffa 80%, transparent),
+    linear-gradient(#0006, transparent 45%, #fffa 80%, transparent);
+  --relief: 0.14;
+  --repeat: 4.2px;
+}
+body[data-paper="light"] {
+  --repeat: 3.5px;
+  --relief: 0.1;
+}
+body:is([data-paper="casino"], [data-paper="master"], [data-paper="viper"]) {
+  --grain:
+    radial-gradient(ellipse at 42% 39%, #000a 15%, transparent 45%),
+    radial-gradient(ellipse at 57% 61%, #fffd 17%, transparent 44%);
+  --relief: 0.16;
+  --repeat: 4.5px;
+}
+body[data-paper="master"] {
+  --relief: 0.22;
+  --repeat: 5px;
+}
+body[data-paper="viper"] {
+  --relief: 0.14;
+  --repeat: 3.5px;
+  --gloss: 0.19;
+}
+#paperSample,
+.surface:after {
+  background-image: var(--grain);
+  background-size: var(--repeat) var(--repeat);
+}
+.surface:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--relief);
+  pointer-events: none;
+}
+.surface:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    120deg,
+    transparent 10%,
+    white 38%,
+    transparent 64%
+  );
+  opacity: var(--gloss);
+  pointer-events: none;
+}
+#tools {
+  display: none;
+}
+.stockNav,
+#sample {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stockNav button {
+  font-size: 23px;
+  line-height: 1;
+  width: 40px;
+  flex: none;
+  padding: 0;
+  height: 44px;
+}
+.stockNav select {
+  min-width: 0;
+  padding: 10px 4px;
+  font-size: 13px;
+  height: 44px;
+}
+#sample {
+  margin: 12px 0;
+  gap: 12px;
+  line-height: 1.55;
+  font-size: 12px;
+  color: #4f605b;
+}
+#stockName {
+  font-size: 13px;
+  letter-spacing: 0;
+  color: #173c33;
+}
+#paperSample {
+  width: 51px;
+  height: 67px;
+  border-radius: 5px;
+  box-shadow: 0 2px 5px #0d2a2526;
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  background-color: #dfd8c6;
+  background-size: calc(var(--repeat) * 1.5) calc(var(--repeat) * 1.5);
+}
+#paperSample:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, #e7e1d1, white 37%, #c5bcaa 70%, #faf6ef);
+  opacity: calc(1 - var(--relief) * 1.05);
+}
+.stockNote {
+  font-size: 12px;
+}
+#pickerTitle {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+#paperStock,
+#arrange {
+  border-top: 1px solid #dcded8;
+  margin-top: 14px;
+}
+#paperStock .colors {
+  margin: 6px 0;
+}
+#paperStock .color {
+  width: 100%;
+}
+#paperStock .color b {
+  width: 36px;
+}
+@media (max-width: 760px), (max-height: 540px) and (pointer: coarse) {
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    display: grid;
+    height: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+      env(safe-area-inset-left);
+  }
+  header {
+    height: 54px;
+    padding: 0 14px;
+  }
+  strong {
+    font-size: 18px;
+    gap: 8px;
+    letter-spacing: -0.6px;
+  }
+  strong svg {
+    width: 24px;
+    height: 24px;
+  }
+  #save {
+    height: 40px;
+    padding: 0 14px;
+    font-size: 14px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  section {
+    position: relative;
+    min-height: 0;
+    height: 100%;
+    top: auto;
+    z-index: auto;
+  }
+  #modes {
+    top: 9px;
+    width: min(94%, 400px);
+    padding: 3px;
+    border-radius: 12px;
+    box-shadow: 0 2px 6px #09252321;
+  }
+  #modes button {
+    height: 40px;
+    flex: 1;
+    padding: 0;
+    font-size: 14px;
+  }
+  #table {
+    inset: 56px 0 54px;
+  }
+  footer,
+  .zoom {
+    bottom: 7px;
+    padding: 0;
+    gap: 0;
+    height: 42px;
+    box-shadow: none;
+    border-radius: 10px;
+  }
+  footer {
+    left: 3%;
+    width: calc(94% - 151px);
+    max-width: 228px;
+    transform: none;
+  }
+  .zoom {
+    right: 3%;
+    width: 142px;
+  }
+  .zoom input {
+    display: none;
+  }
+  footer button,
+  .zoom button,
+  .zoom #scale {
+    font-size: 19px;
+    height: 42px;
+    min-width: 39px;
+    padding: 0;
+  }
+  .zoom #scale {
+    font-size: 14px;
+    width: 60px;
+  }
+  #pick {
+    font-size: 16px;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+    text-align: center;
+    appearance: none;
+    padding: 0;
+    letter-spacing: -0.5px;
+    height: 42px;
+  }
+  aside {
+    display: flex;
+    flex-direction: column;
+    max-height: none;
+    padding: 0 0 env(safe-area-inset-bottom);
+    min-height: 0;
+    background: #f8f8f5;
+  }
+  #tools {
+    display: flex;
+    align-items: stretch;
+    flex: none;
+    box-shadow: inset 0 -1px #dbe1db;
+    padding: 0 10px;
+  }
+  #tools button {
+    flex: 1;
+    border: 0;
+    background: none;
+    height: 46px;
+    border-radius: 0;
+    color: #576961;
+    font-size: 14px;
+    padding: 0;
+  }
+  #tools button[aria-pressed="true"] {
+    color: #11493e;
+    font-weight: 650;
+    box-shadow: inset 0 -3px #176351;
+  }
+  #tools #collapse {
+    flex: 0 0 44px;
+    display: grid;
+    place-items: center;
+  }
+  .folded #collapse svg {
+    transform: rotate(180deg);
+  }
+  .folded #tools button[aria-pressed="true"] {
+    box-shadow: none;
+  }
+  .folded #controls {
+    display: none;
+  }
+  #controls {
+    height: clamp(180px, calc(100dvh - 435px), 252px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 0 16px;
+    scroll-padding: 10px;
+  }
+  #controls .panel {
+    display: none;
+    margin: 0;
+    border: 0;
+    padding: 0 0 10px;
+  }
+  #controls:not(.picking):is([data-active="design"]) #design,
+  #controls:not(.picking)[data-active="paperStock"] #paperStock,
+  #controls:not(.picking)[data-active="arrange"] #arrange {
+    display: block;
+  }
+  #controls h2 {
+    display: none;
+  }
+  .switch {
+    margin: 10px 0;
+    padding: 3px;
+  }
+  .switch button {
+    height: 40px;
+    padding: 0;
+  }
+  #controls select,
+  dialog select,
+  dialog input,
+  #hexColor {
+    font-size: 16px;
+    min-height: 42px;
+  }
+  #controls .colors {
+    gap: 6px;
+    margin: 8px 0;
+  }
+  button.color {
+    flex: 1;
+    min-height: 48px;
+    gap: 9px;
+  }
+  .color b {
+    width: 38px;
+  }
+  .color span {
+    font-size: 14px;
+  }
+  .color small {
+    font-size: 11px;
+  }
+  #swap {
+    width: 42px;
+    height: 44px;
+  }
+  #palettes {
+    gap: 10px;
+  }
+  #palettes button {
+    height: 38px;
+  }
+  #controls .row {
+    gap: 8px;
+    margin: 8px 0;
+  }
+  #controls .row > * {
+    min-height: 44px;
+    font-size: 14px;
+  }
+  #controls .row label {
+    margin: 0;
+    gap: 7px;
+  }
+  #controls input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+  }
+  .stockNav {
+    margin-top: 12px;
+  }
+  .stockNav button {
+    width: 44px;
+  }
+  #sample {
+    margin: 8px 0;
+    font-size: 13px;
+  }
+  #stockName {
+    font-size: 14px;
+  }
+  #controls #paperStock .colors {
+    margin: 2px 0;
+    float: left;
+    width: 36%;
+    max-width: 132px;
+  }
+  #controls #edgeTools {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+  }
+  #controls #edgeTools select {
+    flex: 1.5;
+    min-width: 0;
+    appearance: none;
+    background: white
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M3 5l4 4 4-4' stroke='%23295c52' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")
+      no-repeat right 6px center;
+    padding: 6px 16px 6px 6px;
+    font-size: 13px;
+  }
+  #controls #edgeTools label {
+    flex: none;
+    font-size: 13px;
+    gap: 4px;
+  }
+  #controls #edgeTools label {
+    max-width: 95px;
+    white-space: normal;
+    line-height: 1.15;
+  }
+  #controls #edgeTools select {
+    min-width: 90px;
+  }
+  #paperStock .stockNote {
+    clear: both;
+  }
+  #controls #arrange .row {
+    margin: 5px 0;
+  }
+  #controls #arrange label[for="gap"] {
+    margin: 4px 0;
+  }
+  #controls #hint {
+    margin: 2px 0;
+  }
+  #controls #metalChoices button {
+    min-height: 44px;
+  }
+  #controls #metalChoices {
+    gap: 4px;
+  }
+  #controls #materialPicker {
+    margin: 5px 0;
+  }
+  #controls #pickerTitle {
+    margin-bottom: 5px;
+  }
+  #controls #design {
+    padding-bottom: 0;
+  }
+  #controls #palettes button {
+    height: 41px;
+  }
+  #controls .switch {
+    margin: 8px 0;
+  }
+  #paperStock #edgeSwatch {
+    width: 100%;
+  }
+  .stockNote {
+    margin: 4px 0;
+  }
+  #materialPicker {
+    margin: 8px 0 10px;
+  }
+  #metalChoices {
+    gap: 6px;
+  }
+  #metalChoices button {
+    font-size: 12px;
+    min-height: 46px;
+  }
+  #metalChoices i {
+    height: 21px;
+  }
+  .customColor {
+    margin: 6px 0;
+  }
+  #doneColor,
+  #solidColor {
+    height: 44px;
+  }
+  #solidColor {
+    width: 56px;
+  }
+  #gap {
+    height: 32px;
+  }
+  button,
+  select {
+    touch-action: manipulation;
+  }
+  dialog {
+    max-height: 90dvh;
+    overflow: auto;
+  }
+}
+@media (max-width: 365px) {
+  #controls #paperStock .colors {
+    width: 34%;
+  }
+  #controls #edgeTools label {
+    max-width: 64px;
+  }
+  #controls #edgeSwatch {
+    gap: 3px;
+  }
+  #edgeSwatch b {
+    max-width: 23px;
+  }
+  .zoom {
+    width: 123px;
+  }
+  footer {
+    width: calc(94% - 130px);
+  }
+  #pick {
+    font-size: 13px;
+  }
+  footer button {
+    min-width: 34px;
+  }
+  #controls {
+    padding: 0 10px;
+  }
+  .color small {
+    font-size: 10px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  body {
+    height: 100dvh;
+    display: grid;
+    grid-template-rows: 44px minmax(0, 1fr);
+    overflow: hidden;
+  }
+  header {
+    height: 44px;
+  }
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(42vw, 330px);
+    grid-template-rows: 100%;
+  }
+  section {
+    height: 100%;
+    min-height: 0;
+    position: relative;
+  }
+  aside {
+    max-height: 100%;
+    overflow: auto;
+  }
+  #controls {
+    height: auto;
+    min-height: 0;
+    flex: 1;
+    padding: 0 10px;
+  }
+  #controls #paperStock .colors {
+    width: auto;
+    float: none;
+  }
+  .folded main {
+    grid-template-columns: minmax(0, 1fr) 48px;
+  }
+  .folded #tools {
+    flex-direction: column;
+    padding: 0;
+  }
+  .folded #tools button[data-tool] {
+    display: none;
+  }
+  .folded #collapse svg {
+    transform: rotate(90deg);
+  }
+}
+
+@media (max-width: 760px) and (max-height: 650px) and (orientation: portrait) {
+  header {
+    height: 46px;
+  }
+  #tools button {
+    height: 42px;
+  }
+  #controls {
+    height: 202px;
+  }
+  #controls .switch {
+    margin: 5px 0;
+    padding: 0;
+  }
+  #controls .colors {
+    margin: 4px 0;
+  }
+  #controls #pickerTitle {
+    display: none;
+  }
+  #controls #metalChoices i {
+    height: 17px;
+  }
+  #controls #materialPicker .customColor {
+    margin: 4px 0;
+  }
+  #controls #sample {
+    margin: 4px 0;
+  }
+  #controls .stockNav {
+    margin-top: 6px;
+  }
+  #controls #sample,
+  #controls #stockName {
+    font-size: 12px;
+  }
+  #controls #paperSample {
+    height: 54px;
+  }
+  #controls .stockNote {
+    font-size: 11px;
+  }
+  #modes {
+    top: 5px;
+  }
+  #table {
+    inset: 51px 0 50px;
+  }
+  .zoom,
+  footer {
+    bottom: 4px;
+  }
 }

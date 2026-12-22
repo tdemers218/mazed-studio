@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" /><meta
     name="viewport"
-    content="width=device-width, initial-scale=1"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <title>Mazed Cards · Astra</title
   ><link rel="stylesheet" href="studio.css" />
@@ -47,111 +47,155 @@
       </div>
     </section>
     <aside>
-      <div class="switch">
-        <button id="backs" aria-pressed="true">Backs</button
-        ><button id="faces" aria-pressed="false">Faces</button>
-      </div>
-      <h2 class="colorsTitle">Colors &amp; foils</h2>
-      <div id="backPanel">
-        <select id="stylePick" aria-label="Maze style">
-          <option value="solid">Classic maze</option>
-          <option value="diagonal">Gold mosaic</option>
-          <option value="bevel">Cartoon hedges</option>
-        </select>
-        <div class="colors">
-          <input hidden type="color" id="ink" value="#1a2433" /><button
-            class="color"
-            id="inkSwatch"
-          ></button
-          ><button
-            id="swap"
-            title="Swap back colors"
-            aria-label="Swap back colors"
+      <div id="tools" role="group" aria-label="Editing tools">
+        <button data-tool="design" aria-pressed="true">Design</button>
+        <button data-tool="paperStock" aria-pressed="false">Stock</button>
+        <button data-tool="arrange" aria-pressed="false">Layout</button>
+        <button id="collapse" aria-label="Hide controls" aria-expanded="true">
+          <svg
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            viewBox="0 0 24 24"
           >
-            ⇄</button
-          ><input hidden type="color" id="paper" value="#f5f1e8" /><button
-            class="color"
-            id="paperSwatch"
-          ></button>
+            <path d="m5 9 7 7 7-7" />
+          </svg>
+        </button>
+      </div>
+      <div id="controls" data-active="design">
+        <div class="panel" id="design">
+          <div class="switch">
+            <button id="backs" aria-pressed="true">Backs</button
+            ><button id="faces" aria-pressed="false">Faces</button>
+          </div>
+          <h2 class="colorsTitle">Colors &amp; foils</h2>
+          <div id="backPanel">
+            <select id="stylePick" aria-label="Maze style">
+              <option value="solid">Classic maze</option>
+              <option value="diagonal">Gold mosaic</option>
+              <option value="bevel">Cartoon hedges</option>
+            </select>
+            <div class="colors">
+              <input hidden type="color" id="ink" value="#1a2433" /><button
+                class="color"
+                id="inkSwatch"
+              ></button
+              ><button
+                id="swap"
+                title="Swap back colors"
+                aria-label="Swap back colors"
+              >
+                ⇄</button
+              ><input hidden type="color" id="paper" value="#f5f1e8" /><button
+                class="color"
+                id="paperSwatch"
+              ></button>
+            </div>
+            <div id="palettes"></div>
+          </div>
+          <div id="facePanel" hidden>
+            <div class="colors">
+              <input hidden type="color" id="blackInk" value="#000000" /><button
+                class="color"
+                id="blackInkSwatch"
+              ></button
+              ><input hidden type="color" id="redInk" value="#c8102e" /><button
+                class="color"
+                id="redInkSwatch"
+              ></button>
+            </div>
+            <div class="colors">
+              <input
+                hidden
+                type="color"
+                id="facePaper"
+                value="#ffffff"
+              /><button class="color" id="facePaperSwatch"></button
+              ><button id="original">Original</button>
+            </div>
+          </div>
+          <div id="materialPicker" hidden>
+            <div id="pickerTitle"></div>
+            <div id="metalChoices"></div>
+            <div class="customColor">
+              <input
+                type="color"
+                id="solidColor"
+                aria-label="Custom solid color"
+              /><input
+                id="hexColor"
+                aria-label="Hex color"
+                maxlength="7"
+                spellcheck="false"
+              /><button id="doneColor">Done</button>
+            </div>
+          </div>
         </div>
-        <div id="palettes"></div>
-      </div>
-      <div id="facePanel" hidden>
-        <div class="colors">
-          <input hidden type="color" id="blackInk" value="#000000" /><button
-            class="color"
-            id="blackInkSwatch"
-          ></button
-          ><input hidden type="color" id="redInk" value="#c8102e" /><button
-            class="color"
-            id="redInkSwatch"
-          ></button>
+        <div class="panel" id="paperStock">
+          <h2>Card stock</h2>
+          <div class="stockNav">
+            <button id="stockPrev" aria-label="Previous stock">‹</button>
+            <select id="stock" aria-label="Card stock"></select>
+            <button id="stockNext" aria-label="Next stock">›</button>
+          </div>
+          <div id="sample" aria-live="polite">
+            <div id="paperSample" aria-hidden="true"></div>
+            <div>
+              <strong id="stockName"></strong>
+              <div id="stockDetails"></div>
+              <div id="stackSize"></div>
+            </div>
+          </div>
+
+          <div class="colors">
+            <input type="color" hidden id="edge" value="#e1d6c2" /><button
+              class="color"
+              id="edgeSwatch"
+            ></button>
+          </div>
+          <div class="row" id="edgeTools">
+            <label
+              ><input
+                id="marks"
+                type="checkbox"
+                checked
+                aria-label="Show edge marks"
+              />
+              Edge marks</label
+            >
+            <select id="inspect" aria-label="Inspect deck edge">
+              <option value="deck">3D view</option>
+              <option value="left">Left edge</option>
+              <option value="right">Right edge</option>
+              <option value="top">Top edge</option>
+              <option value="bottom">Bottom edge</option>
+            </select>
+          </div>
+          <p class="stockNote">
+            Preview only. Surface and stack height are estimates.
+          </p>
         </div>
-        <div class="colors">
-          <input hidden type="color" id="facePaper" value="#ffffff" /><button
-            class="color"
-            id="facePaperSwatch"
-          ></button
-          ><button id="original">Original</button>
+        <div class="panel" id="arrange">
+          <h2>Arrangement</h2>
+          <div class="row">
+            <label><input type="checkbox" id="side" />Side bevel</label
+            ><label><input type="checkbox" id="bottom" />Bottom bevel</label>
+          </div>
+          <label for="gap">Spread <output id="amount"></output></label
+          ><input id="gap" type="range" min="1" max="100" value="42" />
+          <div class="row">
+            <button id="flip">Flip all</button
+            ><button id="rotate">Rotate 180°</button>
+          </div>
+          <div class="row">
+            <button id="shuffle">Shuffle + flip</button
+            ><button id="reset">Reset view</button>
+          </div>
+          <p id="hint">Drag to tilt. Tap a card to flip it.</p>
         </div>
       </div>
-      <div id="materialPicker" hidden>
-        <div id="metalChoices"></div>
-        <div class="customColor">
-          <input
-            type="color"
-            id="solidColor"
-            aria-label="Custom solid color"
-          /><input
-            id="hexColor"
-            aria-label="Hex color"
-            maxlength="7"
-            spellcheck="false"
-          /><button id="doneColor">Done</button>
-        </div>
-      </div>
-      <h2>Stock preview</h2>
-      <div class="colors">
-        <input type="color" hidden id="edge" value="#e1d6c2" /><button
-          class="color"
-          id="edgeSwatch"
-        ></button>
-      </div>
-      <div class="row" id="edgeTools">
-        <label><input id="marks" type="checkbox" checked />Edge marks</label>
-        <select id="inspect" aria-label="Inspect deck edge">
-          <option value="deck">3D view</option>
-          <option value="left">Left edge</option>
-          <option value="right">Right edge</option>
-          <option value="top">Top edge</option>
-          <option value="bottom">Bottom edge</option>
-        </select>
-      </div>
-      <label for="stock">Thickness <output id="mm"></output></label
-      ><input
-        id="stock"
-        type="range"
-        min="0.19"
-        max="0.55"
-        step=".01"
-        value=".32"
-      />
-      <h2>Arrangement</h2>
-      <div class="row">
-        <label><input type="checkbox" id="side" />Side bevel</label
-        ><label><input type="checkbox" id="bottom" />Bottom bevel</label>
-      </div>
-      <label for="gap">Spread <output id="amount"></output></label
-      ><input id="gap" type="range" min="1" max="100" value="42" />
-      <div class="row">
-        <button id="flip">Flip all</button
-        ><button id="rotate">Rotate 180°</button>
-      </div>
-      <div class="row">
-        <button id="shuffle">Shuffle + flip</button
-        ><button id="reset">Reset view</button>
-      </div>
-      <p id="hint">Drag to tilt. Tap a card to flip it.</p>
     </aside>
   </main>
   <dialog id="modal">
@@ -216,5 +260,6 @@
   <script src="patterns.js"></script>
   <script src="maze.js"></script>
   <script src="materials.js"></script>
+  <script src="stock.js"></script>
   <script src="studio.js"></script>
 </html>

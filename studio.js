@@ -304,6 +304,7 @@ function drawCuts() {
   if (mode !== 0 || cards.length !== CARD_COUNT || !$("marks").checked) return;
   const ink = $("ink").value;
   const key =
+    activeStock().id +
     ink +
     (finishes.edge || finishes.ink ? edgeLight : 0) +
     (finishes.edge || "") +
@@ -349,7 +350,7 @@ function drawCuts() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     rows.forEach(({ maze, flip, rot }, i) => {
       const y = i * 8;
-      ctx.fillStyle = "rgba(42,29,16,.18)";
+      ctx.fillStyle = activeStock().core;
       ctx.fillRect(0, y + 7, canvas.width, 1);
       ctx.fillStyle = mark;
       for (let j = 2; j < cells - 2; j++) {
@@ -644,8 +645,7 @@ function layout() {
   const width = flat
     ? Math.min(W - 22, Math.min(145, W / 2 - 24) * z)
     : Math.min(W / (span + x + 0.75), H / (1.85 + y + mode * 0.12), 410);
-  const t = (width * $("stock").value) / 63.5;
-  $("mm").value = $("stock").value + " mm";
+  const t = (width * activeStock().mm) / 63.5;
   $("gap").disabled = flat || (!mode && !x && !y);
   $("amount").value = $("gap").disabled ? "—" : $("gap").value + "%";
   $("scale").textContent = $("zoom").value + "%";
@@ -717,7 +717,7 @@ function reorder() {
 Array.from($("modes").children).forEach(
   (b, i) => (b.onclick = () => setMode(i)),
 );
-for (let id of ["edge", "stock", "gap"]) $(id).oninput = layout;
+for (let id of ["edge", "gap"]) $(id).oninput = layout;
 for (let id of ["side", "bottom"])
   $(id).onchange = () => {
     if (mode === 3) setMode(0);
@@ -870,7 +870,8 @@ table.oncontextmenu = (e) => {
     layout();
   }
 };
-window.onresize = layout;
+new ResizeObserver(() => layout()).observe(table);
+setupTools();
 async function init() {
   await loadCustomPatternAssets();
   if (!hasCustomPatterns || !hasStackPositionPatterns)

@@ -168,6 +168,7 @@ function closeMaterials() {
   if (editing) $(editing + "Swatch").setAttribute("aria-expanded", "false");
   editing = null;
   $("materialPicker").hidden = true;
+  $("controls").classList.remove("picking");
 }
 function buildMaterials() {
   for (const id of colorKeys) {
@@ -181,10 +182,14 @@ function buildMaterials() {
       if (!open) return;
       editing = id;
       btn.setAttribute("aria-expanded", "true");
-      btn.parentElement.after($("materialPicker"));
+      $("pickerTitle").textContent = colorNames[id] + " · Colors & foils";
+      $("controls").append($("materialPicker"));
+      $("controls").classList.add("picking");
+      if (!smallScreen.matches) btn.parentElement.after($("materialPicker"));
       $("materialPicker").hidden = false;
       refreshSwatches();
-      $("materialPicker").scrollIntoView({ block: "nearest" });
+      if (smallScreen.matches) $("controls").scrollTop = 0;
+      else $("materialPicker").scrollIntoView({ block: "nearest" });
     };
   }
   for (const name of ["", ...Object.keys(metals)]) {
