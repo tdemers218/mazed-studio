@@ -5,9 +5,9 @@ const $ = (id) => document.getElementById(id),
 const cards = [],
   root = document.documentElement.style;
 let mode = 0,
-  pitch = 31,
-  yaw = -19,
-  roll = -12,
+  pitch = 36,
+  yaw = -34,
+  roll = -8,
   revision = 0;
 let renderer;
 const pending = new Set();
@@ -129,6 +129,7 @@ function showSide(front) {
   $("faces").setAttribute("aria-pressed", front);
   $("backs").setAttribute("aria-pressed", !front);
   cards.forEach((c) => c.classList.toggle("turned", front));
+  drawCuts();
 }
 $("faces").onclick = () => showSide(true);
 $("backs").onclick = () => showSide(false);
@@ -201,6 +202,150 @@ function classicMask(file) {
     { type: "image/svg+xml" },
   );
 }
+// The four cut planes share the deck transform. One texture row represents one
+// card. Only artwork and order changes invalidate the texture, never the camera.
+const cuts = ["top", "bottom", "left", "right"].map((side, i) => {
+  const canvas = document.createElement("canvas");
+  canvas.className = "cut";
+  canvas.dataset.side = side;
+  canvas.setAttribute("aria-hidden", "true");
+  const vertical = i >= 2,
+    sign = i % 2 ? 1 : -1;
+  const cells = vertical ? 77 : 55;
+  // Clip at the tangent points of the rounded corners (5.2% of card width).
+  canvas.width = Math.round((cells - 2 * 0.052 * 55) * 16);
+  canvas.height = CARD_COUNT * 8;
+  return { canvas, vertical, sign, cells };
+});
+let cutKey = "";
+function drawCuts() {
+  if (mode !== 0 || cards.length !== CARD_COUNT || !$("marks").checked) return;
+  const ink = $("finish").selectedIndex
+    ? ["", "#c99a42", "#b9c4d2", "#90cae8"][$("finish").selectedIndex]
+    : $("ink").value;
+  const key =
+    ink +
+    $("edge").value +
+    cards
+      .map(
+        (c) =>
+          c.index + ":" + c.rot + ":" + Number(c.classList.contains("turned")),
+      )
+      .join(",");
+  if (cutKey === key) return;
+  cutKey = key;
+  const rows = [...cards].reverse().map((card) => ({
+    maze: getMazeForCard(card.file),
+    flip: card.classList.contains("turned"),
+    rot: card.rot % 360 !== 0,
+  }));
+  for (const { canvas, vertical, sign, cells } of cuts) {
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = $("edge").value;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    rows.forEach(({ maze, flip, rot }, i) => {
+      const y = i * 8;
+      ctx.fillStyle = "rgba(42,29,16,.18)";
+      ctx.fillRect(0, y + 7, canvas.width, 1);
+      ctx.fillStyle = ink;
+      for (let j = 2; j < cells - 2; j++) {
+        // Invert the card's Z rotation, then the Y flip, to read the source back.
+        let col = vertical ? (sign > 0 ? 54 : 0) : j;
+        let row = vertical ? j : sign > 0 ? 76 : 0;
+        if (rot) row = 76 - row;
+        if (rot !== flip) col = 54 - col;
+        if (!maze[row][col])
+          ctx.fillRect(
+            Math.round((j - 0.052 * 55) * 16),
+            y + (flip ? 3 : 0),
+            16,
+            5,
+          );
+      }
+    });
+    const shade = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    shade.addColorStop(0, "rgba(255,255,255,.05)");
+    shade.addColorStop(1, vertical ? "rgba(28,16,6,.24)" : "rgba(28,16,6,.14)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+}
+function positionCuts(width, t, x, y) {
+  const enabled = mode === 0 && $("marks").checked;
+  const selected = $("inspect").value;
+  const inspect = enabled && selected !== "deck";
+  deck.classList.toggle("inspecting", inspect);
+  if (mode === 0)
+    $("hint").textContent = inspect
+      ? "Drag to pan. Zoom to compare marks. Ink depth is exaggerated for visibility."
+      : "Drag to tilt. Scroll or pinch to zoom. Choose an edge to inspect its markings.";
+  for (const { canvas, vertical, sign } of cuts) {
+    if (!enabled) {
+      canvas.remove();
+      continue;
+    }
+    canvas.hidden = inspect && canvas.dataset.side !== selected;
+    if (!canvas.isConnected) deck.append(canvas);
+    const depth = t * CARD_COUNT;
+    const dx = (x * width * CARD_COUNT) / (CARD_COUNT - 1),
+      dy = (-y * width * CARD_COUNT) / (CARD_COUNT - 1);
+    const span = width * ((vertical ? 1.4 : 1) - 2 * 0.052);
+    const startX = dx / 2 + (vertical ? sign * (width / 2 + 0.12) : -span / 2);
+    const startY =
+      dy / 2 + (vertical ? -span / 2 : sign * (width * 0.7 + 0.12));
+    const u = span / canvas.width;
+    // Map the horizontal texture axis along the edge and the vertical axis
+    // down the stack, including the two independent bevel offsets.
+    canvas.style.transform =
+      "matrix3d(" +
+      [
+        vertical ? 0 : u,
+        vertical ? u : 0,
+        0,
+        0,
+        -dx / canvas.height,
+        -dy / canvas.height,
+        -depth / canvas.height,
+        0,
+        vertical ? 1 : 0,
+        vertical ? 0 : 1,
+        0,
+        0,
+        startX,
+        startY,
+        depth / 2,
+        1,
+      ].join(",") +
+      ")";
+  }
+  drawCuts();
+}
+$("marks").onchange = () => {
+  if ($("inspect").value !== "deck") {
+    $("inspect").value = "deck";
+    $("inspect").onchange();
+  } else layout();
+};
+$("inspect").onchange = () => {
+  const selected = $("inspect").value;
+  if (selected !== "deck") $("marks").checked = true;
+  if (mode !== 0) setMode(0);
+  $("inspect").value = selected;
+  panX = panY = 0;
+  const [p, y, r] = {
+    deck: [36, -34, -8],
+    left: [0, 90, 0],
+    right: [0, -90, 0],
+    top: [-90, 0, 0],
+    bottom: [90, 0, 0],
+  }[selected];
+  pitch = p;
+  yaw = y;
+  roll = r;
+  $("zoom").value = 100;
+  layout();
+};
+
 function compactDeck() {
   return !mode && !$("side").checked && !$("bottom").checked;
 }
@@ -220,6 +365,7 @@ async function paint() {
   BACK_BG = $("paper").value;
   mazeStrokeStyle = $("stylePick").value;
   root.setProperty("--ink", BACK_MAZE);
+  drawCuts();
   root.setProperty("--paper", BACK_BG);
   const solid = mazeStrokeStyle === "solid";
   deck.classList.toggle("plain", solid);
@@ -375,14 +521,17 @@ function layout() {
       ? `translate(${card.dx}px,${card.dy}px) rotate(${card.rot}deg)`
       : `translate3d(${dx - width / 2}px,${dy - width * 0.7}px,${u * 53 * t}px) rotate(${(a * 180) / Math.PI + card.rot}deg)`;
   });
+  positionCuts(width, t, x, y);
   pick.value = cards.at(-1)?.file || "";
 }
 function setMode(m) {
   panX = panY = 0;
   mode = m;
-  pitch = [31, 12, 8, 0][m];
-  yaw = m ? 0 : -19;
-  roll = [-12, -6, -8, 0][m];
+  $("inspect").value = "deck";
+  $("marks").disabled = m !== 0;
+  pitch = [36, 12, 8, 0][m];
+  yaw = m ? 0 : -34;
+  roll = [-8, -6, -8, 0][m];
   Array.from($("modes").children).forEach((b, i) =>
     b.classList.toggle("active", i === m),
   );
@@ -424,6 +573,7 @@ $("ink").oninput = () => {
   labels();
   BACK_MAZE = $("ink").value;
   root.setProperty("--ink", BACK_MAZE);
+  drawCuts();
   clearTimeout(inkTimer);
   inkTimer = setTimeout(paint, 75);
 };
@@ -434,6 +584,7 @@ $("flip").onclick = () => {
   cards.forEach((c) => c.classList.toggle("turned"));
   if (cards.every((c) => c.classList.contains("turned"))) showSide(true);
   else if (cards.every((c) => !c.classList.contains("turned"))) showSide(false);
+  else drawCuts();
 };
 $("rotate").onclick = () => {
   cards.forEach((c) => (c.rot += 180));
@@ -536,7 +687,10 @@ table.onpointermove = (e) => {
 };
 table.onpointerup = (e) => {
   pointers.delete(e.pointerId);
-  if (drag && !drag.moved) drag.c?.classList.toggle("turned");
+  if (drag && !drag.moved) {
+    drag.c?.classList.toggle("turned");
+    drawCuts();
+  }
   drag = null;
 };
 table.onpointercancel = (e) => {

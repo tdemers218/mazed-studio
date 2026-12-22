@@ -483,7 +483,7 @@ input::-webkit-color-swatch {
   }
 }
 /* Retain the individual stock edges and both exposed sides. */
-.compact .card:not(:first-child):not(:last-child) .surface {
+.compact .card:not(:first-child):not(:last-of-type) .surface {
   display: none;
 }
 #deck:not(.compact) .card:not(:first-child) .core {
@@ -491,4 +491,22 @@ input::-webkit-color-swatch {
 }
 #table:not(.flat) #deck {
   will-change: transform;
+}
+
+.cut {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+#edgeTools select {
+  min-width: 0;
+  padding: 8px;
+}
+#deck:has(.cut) .card:not(:first-child) .core {
+  box-shadow: none;
+}
+#deck.inspecting .card {
+  visibility: hidden;
 }

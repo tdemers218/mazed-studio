@@ -15,3 +15,7 @@ Card artwork retains embedded credits and license information. See also the orig
 ## Maintaining the artwork
 
 After editing PNG masks in `customMazePatterns`, run `python3 pack_patterns.py` and commit the updated `patterns.js`. The browser loads this bundle in a single request. No build step is needed on Vercel.
+
+## Edge inspection
+
+In Deck, turn on Edge marks and select a side from the 3D view menu. Pan and zoom to inspect the straight portion of the cut, or return to 3D view to see both bevels. Four cached textures follow the card order, flips and rotations. Each row samples the outermost maze cells of one card. The preview exaggerates ink depth and approximates foil color. Actual edge visibility depends on cutting and stock. This overlay never enters print exports.

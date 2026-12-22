@@ -99,6 +99,16 @@
         <option>Holographic foil</option>
       </select>
       <label>Edge<input type="color" id="edge" value="#e1d6c2" /></label>
+      <div class="row" id="edgeTools">
+        <label><input id="marks" type="checkbox" checked />Edge marks</label>
+        <select id="inspect" aria-label="Inspect deck edge">
+          <option value="deck">3D view</option>
+          <option value="left">Left edge</option>
+          <option value="right">Right edge</option>
+          <option value="top">Top edge</option>
+          <option value="bottom">Bottom edge</option>
+        </select>
+      </div>
       <label for="stock">Thickness <output id="mm"></output></label
       ><input
         id="stock"
